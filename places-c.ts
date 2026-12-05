@@ -29,7 +29,7 @@ function snapshot(ctx: Ctx): HTMLCanvasElement {
  * one thin strip at a time, each nudged sideways so the reflection ripples.
  */
 function mirror(dst: Ctx, src: HTMLCanvasElement, s: Scene, axis: number, top: number, bottom: number, alpha: number, wobble: number, phase: number) {
-  const d = src.width / s.W;
+  const d = src.height / s.H;
   dst.save();
   dst.globalAlpha = alpha;
   for (let y = top; y < bottom; y += 1) {
