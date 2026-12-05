@@ -1,0 +1,238 @@
+.daydream {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.daydream-frame {
+  position: relative;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background: var(--bg-2);
+  line-height: 0;
+}
+
+.daydream-frame:has(canvas:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.daydream-frame canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  outline: none;
+}
+
+.daydream-caption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.daydream-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.daydream-audio-controls,
+.daydream-scene-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.daydream-caption-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--fg-2);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.daydream-caption-text[data-tone="surprise"] {
+  color: var(--accent);
+}
+
+.daydream-caption-text[data-tone="moment"] {
+  color: var(--fg-1);
+}
+
+.daydream-caption-text[data-tone="hint"] {
+  color: var(--fg-3);
+}
+
+.daydream-spark-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.daydream-spark-row[data-comic] {
+  justify-content: flex-end;
+}
+
+.daydream-spark {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  min-height: 2.8em;
+  color: var(--fg-2);
+}
+
+.daydream-spark-row[data-comic] .daydream-spark,
+.daydream-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+  min-height: 0;
+}
+
+.daydream-spark-lead {
+  color: var(--fg-1);
+  font-weight: 500;
+}
+
+.daydream-balloon .daydream-spark-lead {
+  color: inherit;
+}
+
+.daydream-spark-empty {
+  color: var(--fg-3);
+}
+
+.daydream-idea-tools {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+}
+
+/* The comic layout: the idea in a speech balloon at the top of the scene, its tail toward the speaker. */
+.daydream-balloon {
+  position: absolute;
+  top: var(--space-2);
+  width: max-content;
+  max-width: 78%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--fg-1);
+  color: var(--bg-0);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  pointer-events: none;
+  animation: daydream-pop var(--dur-med) ease-out;
+}
+
+.daydream-balloon-tail {
+  position: absolute;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  margin-left: -5px;
+  background: var(--fg-1);
+  transform: rotate(45deg);
+}
+
+@keyframes daydream-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The quiet layout: only the scene; its two controls show while the pointer or the keyboard is on it. */
+.daydream-overlay {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  gap: var(--space-1);
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: var(--bg-1);
+  box-shadow: var(--shadow-1);
+  line-height: normal;
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease-out;
+}
+
+.daydream-frame:hover .daydream-overlay,
+.daydream-frame:focus-within .daydream-overlay {
+  opacity: 1;
+}
+
+/* On the rail the caption and the idea are two plain rows under the scene. */
+.daydream-words {
+  display: contents;
+}
+
+/*
+ * Full screen: the scene fills the screen, painted at most 1280 pixels wide and scaled up, so a big
+ * screen costs no more than a large window. The caption, the idea and the controls sit in a small
+ * box at the top left, over the sky, clear of the walkers at the bottom.
+ */
+.daydream[data-full] {
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-0);
+}
+
+.daydream[data-full] .daydream-frame {
+  border-radius: 0;
+  background: var(--bg-0);
+}
+
+.daydream[data-full] .daydream-words {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: min(560px, calc(100% - 2 * var(--space-4)));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--bg-1) 84%, transparent);
+  box-shadow: var(--shadow-1);
+  backdrop-filter: blur(8px);
+}
+
+.daydream[data-full] .daydream-caption-text,
+.daydream[data-full] .daydream-spark {
+  font-size: var(--text-md);
+}
+
+.daydream[data-full] .daydream-spark {
+  min-height: 0;
+}
+
+.daydream[data-full] .daydream-overlay {
+  top: var(--space-4);
+  right: var(--space-4);
+}

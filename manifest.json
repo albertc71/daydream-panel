@@ -1,0 +1,121 @@
+{
+  "name": "albertc71",
+  "version": "1.0.0",
+  "title": "Daydream",
+  "placement": {
+    "x": "left",
+    "y": "top"
+  },
+  "order": 90,
+  "size": "content",
+  "commands": [
+    {
+      "id": "new-scene",
+      "label": "Show a new Daydream scene",
+      "asks": "new-scene",
+      "words": [
+        "anime",
+        "wallpaper",
+        "scene",
+        "shuffle",
+        "place"
+      ]
+    },
+    {
+      "id": "surprise",
+      "label": "Show a Daydream surprise now",
+      "asks": "surprise",
+      "words": [
+        "anime",
+        "surprise",
+        "creatures",
+        "monsters"
+      ]
+    },
+    {
+      "id": "idea",
+      "label": "Ask a Daydream character for an idea",
+      "asks": "idea",
+      "words": [
+        "idea",
+        "prompt",
+        "inspiration",
+        "spark",
+        "brainstorm"
+      ]
+    },
+    {
+      "id": "next-hour",
+      "label": "Move the Daydream scene an hour on",
+      "asks": "next-hour",
+      "words": [
+        "time",
+        "hour",
+        "night",
+        "sunset",
+        "morning"
+      ]
+    },
+    {
+      "id": "weather",
+      "label": "Change the Daydream weather",
+      "asks": "weather",
+      "words": [
+        "weather",
+        "rain",
+        "snow",
+        "fog",
+        "storm"
+      ]
+    },
+    {
+      "id": "layout",
+      "label": "Switch the Daydream layout",
+      "asks": "layout",
+      "words": [
+        "layout",
+        "comic",
+        "panorama",
+        "window",
+        "tall",
+        "quiet"
+      ]
+    },
+    {
+      "id": "full-screen",
+      "label": "Show Daydream full screen",
+      "asks": "full-screen",
+      "words": [
+        "fullscreen",
+        "maximize",
+        "expand",
+        "screen",
+        "big"
+      ]
+    },
+    {
+      "id": "toggle-music",
+      "label": "Toggle Daydream music",
+      "asks": "toggle-music",
+      "words": [
+        "music",
+        "soundtrack",
+        "audio",
+        "mute",
+        "song"
+      ]
+    },
+    {
+      "id": "toggle-sound",
+      "label": "Toggle Daydream sound effects",
+      "asks": "toggle-sound",
+      "words": [
+        "sound",
+        "effects",
+        "sfx",
+        "audio",
+        "mute"
+      ]
+    }
+  ]
+}
