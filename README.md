@@ -1,2 +1,66 @@
-# daydream-panel
-Daydream: a living scene panel for the Infinitary side rail, with places, weather, creatures, ideas and music drawn in code.
+# Daydream
+
+A small living scene for the side rail of Infinitary. Hand-drawn places come and go, the
+weather changes by itself, little creatures wander through and a character will hand you
+an idea when you tap them. Everything is drawn and scored in code, so the panel brings no
+pictures or sound files of its own.
+
+<p align="center">
+  <img src="docs/daydream-intro.webp" alt="Daydream playing in its Tall layout: a sky whale drifts over a desert oasis at night, characters share ideas on a sakura hill in the rain, a hot air balloon floats by, glowing butterflies gather in a bamboo grove, a wind spirit rushes down an autumn avenue and a snowman stands in a snowy village" width="360">
+</p>
+
+<p>
+  <img src="docs/daydream-sunset.webp" alt="Daydream in its Tall layout: an autumn avenue at sunset with four creatures on the path" width="260">
+  <img src="docs/daydream-surprise.webp" alt="A Daydream surprise on the same avenue: the creatures sit down to tea, captioned Tea is served" width="260">
+  <img src="docs/daydream-idea.webp" alt="A snowy lake by day, with a character's idea written under the scene" width="260">
+</p>
+
+## Add it to Infinitary
+
+Ask Infinitary to add the panel from this repository's git address, for example:
+
+> Add the panel from https://github.com/albertc71/daydream-panel
+
+Infinitary fetches the files, checks them and asks you once before it adds the panel.
+To pin a release, add its tag to the address, such as `#v1.0.0`.
+
+Daydream reads nothing of yours. The only things it keeps are its own choices: the layout
+you picked and whether music and sound effects are on.
+
+## Update it
+
+Ask Infinitary to add the panel again from the same address, with the newer tag if you pin
+one. A version that asks for the same permissions as the one you have replaces it straight
+away; one whose permissions differ shows you what changed and waits for your yes.
+
+## What it does
+
+- **A scene that changes.** Every ten minutes or so a new scene comes in, and the weather
+  turns on its own. Tap the sun or the moon to move the hour on yourself; tap the ground,
+  the water or the sky and the scene answers.
+- **Surprises.** Parades, fireworks, magic circles and more drop in now and then, or on
+  request.
+- **Ideas.** Tap a character and they share a prompt. The pencil button starts a message
+  with it.
+- **Music and sound.** A procedural soundtrack and sound effects, each with its own switch.
+- **Layouts.** Tall (the default), Postcard, Panorama, Window, Comic and Quiet, from the
+  panel's menu.
+
+## Keys and commands
+
+With the scene focused, **M** turns the music on or off and **E** turns the sound effects
+on or off. N shows a new scene, T moves an hour on, W changes the weather, S shows a
+surprise and Space asks for an idea.
+
+The panel also answers these commands: show a new scene, show a surprise, ask for an idea,
+move an hour on, change the weather, switch the layout, and toggle music or sound effects.
+
+## Files
+
+The panel is plain TypeScript and CSS. `panel.tsx` is the entry point and `manifest.json`
+names the panel, its maker and version, and its commands. The scene engine, places,
+creatures, surprises and sound live in the other `.ts` files beside them.
+
+## License
+
+[MIT](LICENSE)
