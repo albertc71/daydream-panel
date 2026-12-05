@@ -1617,8 +1617,8 @@ export class Daydream implements Stage {
 
   /**
    * Device pixels per scene unit on each axis. The canvas and every layer are whole pixels, so these differ
-   * from the pixel ratio by a hair; drawing with them puts each layer pixel on one canvas pixel, with no
-   * resampling, so the edges never pick up stray colour.
+   * from the pixel ratio by a hair. Scaling by them instead of the ratio keeps a layer's last pixel row on
+   * the canvas's last row, so the bottom edge is fully painted; parallax still scales layers sideways.
    */
   private pixels(): [number, number] {
     return [this.canvas.width / this.W, this.canvas.height / this.H];
