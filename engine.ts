@@ -66,7 +66,8 @@ function makeCanvas(W: number, H: number, dpr: number): [HTMLCanvasElement, Canv
   c.width = Math.max(1, Math.round(W * dpr));
   c.height = Math.max(1, Math.round(H * dpr));
   const ctx = c.getContext("2d") as CanvasRenderingContext2D;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Each axis maps the whole size onto whole pixels, so a fill to the bottom or right edge covers the last pixel row.
+  ctx.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
   return [c, ctx];
 }
 
@@ -1608,11 +1609,20 @@ export class Daydream implements Stage {
 
   private enter(ctx: CanvasRenderingContext2D, layer: LayerName) {
     const { k, off, cx } = this.placeOf(layer);
-    const d = this.dpr;
-    ctx.setTransform(d * k, 0, 0, d, d * (cx - cx * k + off), 0);
+    const [dx, dy] = this.pixels();
+    ctx.setTransform(dx * k, 0, 0, dy, dx * (cx - cx * k + off), 0);
   }
 
   // --- drawing -------------------------------------------------------------------------------
+
+  /**
+   * Device pixels per scene unit on each axis. The canvas and every layer are whole pixels, so these differ
+   * from the pixel ratio by a hair; drawing with them puts each layer pixel on one canvas pixel, with no
+   * resampling, so the edges never pick up stray colour.
+   */
+  private pixels(): [number, number] {
+    return [this.canvas.width / this.W, this.canvas.height / this.H];
+  }
 
   private sizeCanvas() {
     this.canvas.width = Math.round(this.W * this.dpr);
@@ -1628,11 +1638,11 @@ export class Daydream implements Stage {
       const sp = wg.spot;
       const a = 1 - wg.age / 0.7;
       const dx = Math.sin(wg.age * 38) * 1.3 * s.u * a;
-      const d = this.dpr;
+      const [px, py] = this.pixels();
       const x0 = sp.x - sp.w / 2;
       const y0 = sp.y - sp.h / 2;
       ctx.globalAlpha = 0.75 * a;
-      ctx.drawImage(s.layers[layer], x0 * d, y0 * d, sp.w * d, sp.h * d, x0 + dx, y0, sp.w, sp.h);
+      ctx.drawImage(s.layers[layer], x0 * px, y0 * py, sp.w * px, sp.h * py, x0 + dx, y0, sp.w, sp.h);
       ctx.globalAlpha = 1;
     }
     for (const a of s.anims) if (a.layer === layer) a.draw(ctx, t, s);
@@ -1677,8 +1687,8 @@ export class Daydream implements Stage {
     const ctx = this.ctx;
     const s = this.scene;
     const t = this.time;
-    const d = this.dpr;
-    ctx.setTransform(d, 0, 0, d, 0, 0);
+    const [dx, dy] = this.pixels();
+    ctx.setTransform(dx, 0, 0, dy, 0, 0);
     ctx.clearRect(0, 0, s.W, s.H);
 
     // The sky and what moves in it.
@@ -1737,15 +1747,15 @@ export class Daydream implements Stage {
       ctx.globalAlpha = Math.max(0, 1 - this.fade.age / 1.4);
       ctx.drawImage(this.fade.img, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.setTransform(d, 0, 0, d, 0, 0);
+      ctx.setTransform(dx, 0, 0, dy, 0, 0);
     }
   }
 
   /** Back to plain screen coordinates, with the shake if there is one. */
   private screen(ctx: CanvasRenderingContext2D) {
-    const d = this.dpr;
+    const [dx, dy] = this.pixels();
     const shake = this.shakeAmount > 0 ? Math.sin(this.time * 70) * this.shakeAmount * 1.6 * this.scene.u : 0;
-    ctx.setTransform(d, 0, 0, d, d * shake, 0);
+    ctx.setTransform(dx, 0, 0, dy, dx * shake, 0);
   }
 
   private drawSprouts(ctx: CanvasRenderingContext2D) {

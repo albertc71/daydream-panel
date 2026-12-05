@@ -287,7 +287,8 @@ function canvas(W: number, H: number, dpr: number): [HTMLCanvasElement, CanvasRe
   c.width = Math.max(1, Math.round(W * dpr));
   c.height = Math.max(1, Math.round(H * dpr));
   const ctx = c.getContext("2d") as CanvasRenderingContext2D;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Each axis maps the whole size onto whole pixels, so a fill to the bottom or right edge covers the last pixel row.
+  ctx.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
   return [c, ctx];
 }
 
