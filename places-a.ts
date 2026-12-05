@@ -1079,7 +1079,7 @@ const desert: PlaceDef = {
         layer: "far",
         draw(c, t) {
           const img = s.layers.far;
-          const d = img.width / s.W;
+          const d = img.height / s.H;
           const rowH = 1.5 * u;
           c.globalAlpha = 0.45;
           for (let y = horizon - 10 * u; y < horizon + 10 * u; y += rowH) {

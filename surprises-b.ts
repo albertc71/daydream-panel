@@ -1415,9 +1415,8 @@ function skyAt(s: Scene, x: number, y: number): RGB {
   try {
     const c = s.layers.sky;
     const ctx = c.getContext("2d");
-    const k = c.width / s.W;
     if (ctx) {
-      const d = ctx.getImageData(Math.round(clamp(x, 0, s.W - 1) * k), Math.round(clamp(y, 0, s.H - 1) * k), 1, 1).data;
+      const d = ctx.getImageData(Math.round(clamp(x, 0, s.W - 1) * (c.width / s.W)), Math.round(clamp(y, 0, s.H - 1) * (c.height / s.H)), 1, 1).data;
       return [d[0], d[1], d[2]];
     }
   } catch {
