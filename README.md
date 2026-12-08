@@ -9,8 +9,6 @@ pictures or sound files of its own.
   <img src="docs/daydream-intro.webp" alt="Daydream on the side rail with its control row under the scene, moving through five places: a desert oasis at night, a sakura hill in a drizzle where a sky whale drifts over and a character shares an idea, a bamboo grove at dusk where glowing butterflies gather, a ginkgo avenue at golden hour where a wind spirit rushes through, and a snowy village in falling snow where a character shares another idea" width="360">
 </p>
 
-https://github.com/user-attachments/assets/1dfdb22b-5cfc-4be2-82ab-4d52b3d36921
-
 <p>
   <img src="docs/daydream-sunset.webp" alt="Daydream on the side rail: a ginkgo avenue at sunset with three creatures on the path, the caption on the sky and the control row under the scene" width="260">
   <img src="docs/daydream-storm.webp" alt="A clock tower square in the evening during a thunderstorm: lightning strikes from the clouds above the lit houses as rain pours and creatures shelter under umbrellas" width="260">
