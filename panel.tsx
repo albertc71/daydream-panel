@@ -339,10 +339,12 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
     setPlace({ left, tail: Math.max(12, Math.min(bw - 12, at - left)) });
   }, [balloon, spark, speaker, layout]);
 
-  // The speech card's tail points up at whoever shared the idea.
+  // The speech card's tail points up at whoever shared the idea, and stays where they stood once
+  // they stop speaking, since the idea stays on the card after that.
   useLayoutEffect(() => {
     const box = speechRef.current;
-    if (!box || !spark || !speaker) return setTail(null);
+    if (!box || !spark || spark.walkerId === null) return setTail(null);
+    if (!speaker) return;
     const bw = box.offsetWidth;
     setTail(Math.max(14, Math.min(bw - 14, speaker.x * bw)));
   }, [spark, speaker, layout]);

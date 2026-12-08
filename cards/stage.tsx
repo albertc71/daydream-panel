@@ -51,6 +51,9 @@ export default function Stage({ store, point, keys }: PanelProps) {
     // The rail hears this and waits while the card shows, so one soundtrack plays.
     void store.set(STAGE_KEY, { shown: true, at: Date.now() });
     const width = frame.clientWidth || 960;
+    // The engine starts on a scene of its own; it writes nothing until the rail's scene is shown,
+    // or that first scene would overwrite the one the card is to open on.
+    let opened = false;
     const engine = new Daydream(
       canvas,
       {
@@ -60,7 +63,9 @@ export default function Stage({ store, point, keys }: PanelProps) {
         label: setLabel,
         cursor: setCursor,
         summary: () => {},
-        scene: (spec) => void store.set(SCENE_KEY, spec),
+        scene: (spec) => {
+          if (opened) void store.set(SCENE_KEY, spec);
+        },
       },
       Math.min(MAX_SCENE_WIDTH, width),
       (frame.clientHeight || width * 0.56) / width,
@@ -69,7 +74,9 @@ export default function Stage({ store, point, keys }: PanelProps) {
     // Open on the rail's place, hour and weather.
     void store.get(SCENE_KEY).then((value) => {
       const spec = sceneOf(value);
-      if (spec && engineRef.current === engine) engine.show(spec);
+      if (engineRef.current !== engine) return;
+      if (spec) engine.show(spec);
+      opened = true;
     });
     const resize = new ResizeObserver(() => {
       cancelAnimationFrame(fitFrame.current);
