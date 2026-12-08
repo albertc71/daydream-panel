@@ -6,13 +6,19 @@ an idea when you tap them. Everything is drawn and scored in code, so the panel 
 pictures or sound files of its own.
 
 <p align="center">
-  <img src="docs/daydream-intro.webp" alt="Daydream playing in its Tall layout: a sky whale drifts over a desert oasis at night, characters share ideas on a sakura hill in the rain, a hot air balloon floats by, glowing butterflies gather in a bamboo grove, a wind spirit rushes down an autumn avenue and a snowman stands in a snowy village" width="360">
+  <img src="docs/daydream-intro.webp" alt="Daydream on the side rail with its control row under the scene, moving through five places: a desert oasis at night, a sakura hill in a drizzle where a sky whale drifts over and a character shares an idea, a bamboo grove at dusk where glowing butterflies gather, a ginkgo avenue at golden hour where a wind spirit rushes through, and a snowy village in falling snow where a character shares another idea" width="360">
 </p>
 
+https://github.com/user-attachments/assets/1dfdb22b-5cfc-4be2-82ab-4d52b3d36921
+
 <p>
-  <img src="docs/daydream-sunset.webp" alt="Daydream in its Tall layout: an autumn avenue at sunset with four creatures on the path" width="260">
-  <img src="docs/daydream-storm.webp" alt="A clock tower square in the evening during a thunderstorm: lightning strikes behind the lit houses as rain pours and creatures shelter under umbrellas" width="260">
-  <img src="docs/daydream-idea.webp" alt="A snowy lake by day, with a character's idea written under the scene" width="260">
+  <img src="docs/daydream-sunset.webp" alt="Daydream on the side rail: a ginkgo avenue at sunset with three creatures on the path, the caption on the sky and the control row under the scene" width="260">
+  <img src="docs/daydream-storm.webp" alt="A clock tower square in the evening during a thunderstorm: lightning strikes from the clouds above the lit houses as rain pours and creatures shelter under umbrellas" width="260">
+  <img src="docs/daydream-idea.webp" alt="An alpine lake at midday in falling snow, with a character's idea in a speech card under the scene" width="260">
+</p>
+
+<p align="center">
+  <img src="docs/daydream-full-screen.webp" alt="Daydream full screen as a big card: a sakura hill at golden hour, the place name and a character's idea in the words box at the top left, and the scene's controls at the top right" width="800">
 </p>
 
 ## Add it to Infinitary
@@ -60,8 +66,8 @@ away; one whose permissions differ shows you what changed and waits for your yes
 
 With the scene focused, **M** turns the music on or off and **E** turns the sound effects
 on or off. N shows a new scene, T moves an hour on, W changes the weather, S shows a
-surprise, Space asks for an idea and F opens full screen. In full screen the same keys work,
-and Esc closes it.
+surprise, Enter or Space asks for an idea and F opens full screen. In full screen the same
+keys work, and Esc closes it.
 
 The panel also answers these commands: show a new scene, show a surprise, ask for an idea,
 move an hour on, change the weather, switch the layout, show Daydream full screen, and
