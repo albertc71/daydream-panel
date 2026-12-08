@@ -27,7 +27,11 @@ export type Hooks = {
   cursor: (cursor: string) => void;
   /** Where the one sharing an idea stands, as fractions of the scene's width and height; null when nobody is. */
   speaker: (at: { x: number; y: number } | null) => void;
+  /** The place, hour and weather now showing, each time they change, so another view can open on them. */
+  scene?: (spec: SceneSpec) => void;
 };
+
+export type { SceneSpec };
 
 type Burst = { x: number; y: number; vx: number; vy: number; age: number; life: number; hue: number; size: number; gravity: number; kind: NonNullable<BurstOptions["kind"]>; layer: Layer; color: RGB | null; spin: number };
 type Sprout = { x: number; y: number; grow: number; hue: number };
@@ -168,6 +172,7 @@ export class Daydream implements Stage {
     this.audio.setScene(this.scene, false);
     this.draw();
     this.report();
+    this.tellScene();
   }
 
   /** The scene's width in CSS pixels, for turning a pointer's place into the scene's. */
@@ -1584,6 +1589,12 @@ export class Daydream implements Stage {
     this.draw();
     if (announce) this.moment(next.name, 5);
     else this.report();
+    this.tellScene();
+  }
+
+  private tellScene() {
+    const { kind, hour, weather, seed } = this.scene;
+    this.hooks.scene?.({ kind, hour, weather, seed });
   }
 
   // --- depth and parallax ----------------------------------------------------------------------

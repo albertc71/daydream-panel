@@ -43,6 +43,16 @@ away; one whose permissions differ shows you what changed and waits for your yes
 - **Ideas.** Tap a character and they share a prompt. The pencil button starts a message
   with it.
 - **Music and sound.** A procedural soundtrack and sound effects, each with its own switch.
+- **Controls under the scene.** One row holds new scene, next hour, weather and surprise,
+  then music and sound effects, then full screen and the menu. Resting on a button shows its
+  name and its key. Music or sound effects that are off show a slashed icon.
+- **Words on the scene.** The caption sits on the sky, and an idea appears in a speech card
+  under the scene, its tail pointing at whoever shared it.
+- **Full screen.** The full-screen button, the button in the panel's title row, F on the scene
+  or the Show Daydream full screen command opens Daydream as a big card in the middle of the
+  app, on the same place, hour and weather. Its controls fade while the pointer rests. Esc or
+  Hide brings you back. The scene on the rail pauses meanwhile and picks up where the card
+  left off.
 - **Layouts.** Tall (the default), Postcard, Panorama, Window, Comic and Quiet, from the
   panel's menu.
 
@@ -50,15 +60,18 @@ away; one whose permissions differ shows you what changed and waits for your yes
 
 With the scene focused, **M** turns the music on or off and **E** turns the sound effects
 on or off. N shows a new scene, T moves an hour on, W changes the weather, S shows a
-surprise and Space asks for an idea.
+surprise, Space asks for an idea and F opens full screen. In full screen the same keys work,
+and Esc closes it.
 
 The panel also answers these commands: show a new scene, show a surprise, ask for an idea,
-move an hour on, change the weather, switch the layout, and toggle music or sound effects.
+move an hour on, change the weather, switch the layout, show Daydream full screen, and
+toggle music or sound effects.
 
 ## Files
 
-The panel is plain TypeScript and CSS. `panel.tsx` is the entry point and `manifest.json`
-names the panel, its maker and version, and its commands. The scene engine, places,
+The panel is plain TypeScript and CSS. `panel.tsx` is the entry point, `cards/stage.tsx`
+draws full screen, and `manifest.json` names the panel, its maker and version, its
+full-screen card and its commands. The scene engine, places,
 creatures, surprises and sound live in the other `.ts` files beside them.
 
 ## License

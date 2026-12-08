@@ -31,7 +31,8 @@
   min-width: 0;
 }
 
-.daydream-controls {
+/* One row of controls: the scene's actions, its sound, then full screen and the menu. */
+.daydream-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,11 +40,10 @@
   min-width: 0;
 }
 
-.daydream-audio-controls,
-.daydream-scene-controls {
+.daydream-group {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 2px;
   flex-shrink: 0;
 }
 
@@ -184,38 +184,99 @@
   opacity: 1;
 }
 
-/* On the rail the caption and the idea are two plain rows under the scene. */
-.daydream-words {
-  display: contents;
+/* The caption as a chip on the sky, at the scene's top left. */
+.daydream-chip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  max-width: calc(100% - 2 * var(--space-2));
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg-1) 82%, transparent);
+  box-shadow: var(--shadow-1);
+  backdrop-filter: blur(6px);
+  line-height: normal;
+  pointer-events: none;
+}
+
+.daydream-chip .daydream-caption-text {
+  display: block;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The idea in a speech card under the scene, its tail pointing up at the speaker. */
+.daydream-speech {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-top: 4px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--bg-2);
+}
+
+.daydream-speech-tail {
+  position: absolute;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: var(--bg-2);
+  transform: rotate(45deg);
+}
+
+.daydream-speech .daydream-spark {
+  position: relative;
+  padding: 3px 0;
+}
+
+.daydream-speech .daydream-spark-lead {
+  display: block;
 }
 
 /*
- * Full screen: the scene fills the screen, painted at most 1280 pixels wide and scaled up, so a big
- * screen costs no more than a large window. The caption, the idea and the controls sit in a small
- * box at the top left, over the sky, clear of the walkers at the bottom.
+ * Full screen: a card as big as the stage. The scene fills it, painted at most 1280 pixels wide
+ * and scaled up, so a big card costs no more than a large window. The caption and the idea sit at
+ * the top left over the sky, the control bar at the top right, both clear of the walkers.
  */
-.daydream[data-full] {
-  justify-content: center;
-  gap: 0;
-  width: 100%;
+.daydream-stage {
+  position: relative;
   height: 100%;
   overflow: hidden;
   background: var(--bg-0);
 }
 
-.daydream[data-full] .daydream-frame {
-  border-radius: 0;
-  background: var(--bg-0);
+.daydream-stage-frame {
+  position: absolute;
+  inset: 0;
+  line-height: 0;
 }
 
-.daydream[data-full] .daydream-words {
+.daydream-stage-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+.daydream-stage-frame:has(canvas:focus-visible) {
+  box-shadow: inset var(--focus-ring);
+}
+
+.daydream-stage-words {
   position: absolute;
   top: var(--space-4);
   left: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  width: min(560px, calc(100% - 2 * var(--space-4)));
+  width: min(520px, calc(100% - 2 * var(--space-4) - 200px));
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--bg-1) 84%, transparent);
@@ -223,16 +284,30 @@
   backdrop-filter: blur(8px);
 }
 
-.daydream[data-full] .daydream-caption-text,
-.daydream[data-full] .daydream-spark {
+.daydream-stage-words .daydream-caption-text,
+.daydream-stage-words .daydream-spark {
   font-size: var(--text-md);
 }
 
-.daydream[data-full] .daydream-spark {
+.daydream-stage-words .daydream-spark {
   min-height: 0;
 }
 
-.daydream[data-full] .daydream-overlay {
+.daydream-stage-bar {
+  position: absolute;
   top: var(--space-4);
   right: var(--space-4);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg-1) 84%, transparent);
+  box-shadow: var(--shadow-1);
+  backdrop-filter: blur(8px);
+  transition: opacity var(--dur-med) ease-out;
+}
+
+.daydream-stage-bar[data-asleep] {
+  opacity: 0;
+  pointer-events: none;
 }
