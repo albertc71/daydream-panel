@@ -8,6 +8,22 @@
   },
   "order": 90,
   "size": "content",
+  "cards": {
+    "stage": {
+      "view": "stage",
+      "title": "Daydream",
+      "width": "full",
+      "height": "fill"
+    }
+  },
+  "header": [
+    {
+      "id": "stage",
+      "icon": "open",
+      "label": "Show Daydream full screen",
+      "emits": "stage"
+    }
+  ],
   "commands": [
     {
       "id": "new-scene",
@@ -84,7 +100,7 @@
     {
       "id": "full-screen",
       "label": "Show Daydream full screen",
-      "asks": "full-screen",
+      "emits": "stage",
       "words": [
         "fullscreen",
         "maximize",
