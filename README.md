@@ -26,7 +26,7 @@ Ask Infinitary to add the panel from this repository's git address, for example:
 > Add the panel from https://github.com/albertc71/daydream-panel
 
 Infinitary fetches the files, checks them and asks you once before it adds the panel.
-To pin a release, add its tag to the address, such as `#v1.0.0`.
+To pin a release, add its tag to the address, such as `#v1.1.0`.
 
 Daydream reads nothing of yours. The only things it keeps are its own choices: the layout
 you picked and whether music and sound effects are on.
