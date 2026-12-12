@@ -13,7 +13,7 @@ import {
   mtof,
   rampParam,
 } from "./sound-core";
-import type { Hour, Scene, Weather } from "./world";
+import type { Hour, SceneSpec, Weather } from "./world";
 
 export type AccompStyle =
   | "arpeggio"
@@ -816,7 +816,7 @@ export class SoundtrackEngine {
   }
 
   /** Set or crossfade to a new scene's soundtrack. */
-  setScene(scene: Scene) {
+  setScene(scene: SceneSpec) {
     const nextScore = getScoreForPlace(scene.kind);
     const placeChanged = nextScore.kind !== this.score.kind || !this.sceneBus;
     this.score = nextScore;
@@ -842,7 +842,7 @@ export class SoundtrackEngine {
 
   /** Called whenever active/music state or AudioContext readiness changes. */
   syncScheduler() {
-    const shouldRun = this.core.isActive && this.core.isMusicOn && !!this.core.context;
+    const shouldRun = this.core.isActive && this.core.isMusicOn && this.core.isRunning;
     if (shouldRun && !this.timer) {
       if (!this.sceneBus) this.crossfadeSceneBus();
       const ctx = this.core.context!;

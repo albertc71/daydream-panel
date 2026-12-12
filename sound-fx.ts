@@ -177,7 +177,7 @@ class AmbientBed {
     this.apply(0.8);
   }
 
-  update(scene: Scene, showering: boolean, cloudRain: boolean, gust: number) {
+  update(scene: Pick<Scene, "kind" | "weather" | "climate" | "wind" | "u" | "wx" | "water">, showering: boolean, cloudRain: boolean, gust: number) {
     const p = scene.wx.precip;
     let rain = p === "storm" ? 0.56 : p === "rain" ? 0.42 : p === "drizzle" ? 0.24 : 0;
     if (showering) rain = Math.max(rain, 0.26);

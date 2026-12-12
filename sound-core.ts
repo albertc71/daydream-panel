@@ -90,16 +90,24 @@ export class SoundCore {
   private pinkBuf: AudioBuffer | null = null;
   private brownBuf: AudioBuffer | null = null;
 
-  private active = true;
-  private musicOn = true;
-  private soundOn = true;
+  // Each option starts silent until its own preference arrives.
+  private active = false;
+  private musicOn = false;
+  private soundOn = false;
+  private sleepTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
   private reverbWet = 0.28;
   private recentHits = new Map<string, number>();
 
+  constructor(private stateChanged: () => void) {}
+
+  private get wanted() {
+    return this.active && (this.musicOn || this.soundOn) && !this.destroyed;
+  }
+
   /** Create or resume the AudioContext; safe to call inside any user gesture. */
   ensure(): AudioContext | null {
-    if (this.destroyed) return null;
+    if (!this.wanted) return null;
     if (!this.ctx) {
       const Ctor = getAudioContextCtor();
       if (!Ctor) return null;
@@ -107,7 +115,15 @@ export class SoundCore {
         const ctx = new Ctor();
         this.ctx = ctx;
         this.buildGraph(ctx);
+        ctx.onstatechange = () => {
+          if (this.ctx !== ctx) return;
+          this.stateChanged();
+          // A resume requested under autoplay policy can finish long after a mute.
+          if (!this.wanted && ctx.state === "running" && !this.sleepTimer) this.suspend(ctx);
+        };
       } catch {
+        if (this.ctx) void this.ctx.close().catch(() => {});
+        this.ctx = null;
         return null;
       }
     }
@@ -119,6 +135,14 @@ export class SoundCore {
       }
     }
     return this.ctx;
+  }
+
+  private suspend(ctx: AudioContext) {
+    if (this.ctx !== ctx || this.wanted || ctx.state !== "running") return;
+    void ctx.suspend().then(() => {
+      // The view may have returned while suspend was in flight.
+      if (this.ctx === ctx && this.wanted) this.ensure();
+    }, () => {});
   }
 
   get context(): AudioContext | null {
@@ -158,14 +182,17 @@ export class SoundCore {
   }
 
   get whiteNoise(): AudioBuffer | null {
+    if (!this.whiteBuf && this.ctx) this.whiteBuf = this.buildNoise(this.ctx, "white", 2);
     return this.whiteBuf;
   }
 
   get pinkNoise(): AudioBuffer | null {
+    if (!this.pinkBuf && this.ctx) this.pinkBuf = this.buildNoise(this.ctx, "pink", 3);
     return this.pinkBuf;
   }
 
   get brownNoise(): AudioBuffer | null {
+    if (!this.brownBuf && this.ctx) this.brownBuf = this.buildNoise(this.ctx, "brown", 3);
     return this.brownBuf;
   }
 
@@ -191,13 +218,11 @@ export class SoundCore {
 
   setMusic(on: boolean) {
     this.musicOn = on;
-    if (on) this.ensure();
     this.syncGains(on ? 0.3 : 0.18);
   }
 
   setSound(on: boolean) {
     this.soundOn = on;
-    if (on) this.ensure();
     this.syncGains(on ? 0.15 : 0.12);
   }
 
@@ -227,6 +252,8 @@ export class SoundCore {
 
   destroy() {
     this.destroyed = true;
+    if (this.sleepTimer) clearTimeout(this.sleepTimer);
+    if (this.ctx) this.ctx.onstatechange = null;
     const ctx = this.ctx;
     this.ctx = null;
     this.masterGain = null;
@@ -296,16 +323,22 @@ export class SoundCore {
     this.ambientGain = ambientGain;
     this.reverbNode = reverb;
     this.reverbGain = reverbGain;
-
-    this.whiteBuf = this.buildNoise(ctx, "white", 2.0);
-    this.pinkBuf = this.buildNoise(ctx, "pink", 3.0);
-    this.brownBuf = this.buildNoise(ctx, "brown", 3.0);
   }
 
   private syncGains(seconds: number) {
     const ctx = this.ctx;
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.sleepTimer) clearTimeout(this.sleepTimer);
+    this.sleepTimer = null;
+    if (!this.wanted && ctx.state === "running") {
+      this.sleepTimer = setTimeout(() => {
+        this.sleepTimer = null;
+        this.suspend(ctx);
+      }, seconds * 1000 + 40);
+    }
+    // The reverb has its own send, outside the two dry gains.
+    if (this.masterGain) rampParam(this.masterGain.gain, this.wanted ? 0.78 : 0, now, seconds);
     if (this.musicGain) rampParam(this.musicGain.gain, this.active && this.musicOn ? 0.4 : 0, now, seconds);
     if (this.sfxGain) rampParam(this.sfxGain.gain, this.active && this.soundOn ? 0.72 : 0, now, seconds);
   }
@@ -865,9 +898,9 @@ export class SoundCore {
     g2.connect(lp);
 
     // Airy breath chiff.
-    if (this.pinkBuf) {
+    if (this.pinkNoise) {
       const noise = ctx.createBufferSource();
-      noise.buffer = this.pinkBuf;
+      noise.buffer = this.pinkNoise;
       noise.loop = true;
       const bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
@@ -1108,9 +1141,9 @@ export class SoundCore {
       case "shaker":
       case "lofiBrush":
       case "railPulse": {
-        if (!this.whiteBuf) return;
+        if (!this.whiteNoise) return;
         const n = ctx.createBufferSource();
-        n.buffer = this.whiteBuf;
+        n.buffer = this.whiteNoise;
         const bp = ctx.createBiquadFilter();
         bp.type = "bandpass";
         bp.frequency.value = style === "shaker" ? 5600 : style === "railPulse" ? 2600 : 3400;
