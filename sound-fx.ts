@@ -965,7 +965,7 @@ export class SoundFxEngine {
     }
   }
 
-  // --- All 36 Surprises (Arrival, Mid-Events & Interactive Tap) -------------------------
+  // --- All 45 Surprises (Arrival, Mid-Events & Interactive Tap) -------------------------
 
   playSurpriseStart(id: string, xNorm = 0.5) {
     const r = this.ready(`surp-start:${id}`, 0.4);

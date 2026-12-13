@@ -167,7 +167,7 @@ export default function Stage({ store, point, keys }: PanelProps) {
       </div>
       <div className="daydream-stage-words">
         <div className="daydream-stage-caption">
-          <CaptionMotifIcon motif={caption.motif} />
+          {caption.text ? <CaptionMotifIcon motif={caption.motif} /> : null}
           <span className="daydream-caption-text" data-tone={caption.tone} aria-live="polite" title={caption.text}>
             {caption.text}
           </span>

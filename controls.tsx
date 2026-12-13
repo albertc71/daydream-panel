@@ -175,7 +175,8 @@ export function CaptionMotifIcon({ motif }: { motif: CaptionMotif }) {
           <circle cx="2.5" cy="3.4" r="2.7" fill="currentColor" />
           <circle cx="-2.5" cy="3.4" r="2.7" fill="currentColor" />
           <circle cx="-4" cy="-1.3" r="2.7" fill="currentColor" />
-          <circle cx="0" cy="0" r="2.3" fill="#ffce65" />
+          <circle cx="0" cy="0" r="2.3" fill="var(--bg-1)" />
+          <circle cx="0" cy="0" r="1.4" fill="currentColor" />
         </>
       ) : motif === "moon" ? (
         <path d="M2.5-6.5A6.8 6.8 0 1 0 6.8 3.2A5.2 5.2 0 1 1 2.5-6.5Z" fill="currentColor" />

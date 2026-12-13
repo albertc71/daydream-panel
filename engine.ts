@@ -159,7 +159,7 @@ export class Daydream implements Stage {
   private lastGround: { x: number; y: number; at: number } | null = null;
   private speakerId: number | null = null;
   private lastSpeaker: Walker | null = null;
-  private lastVisitor: { lead: string; topic: string; x: number; y: number } | null = null;
+  private lastVisitor: { lead: string; topic: string; nx: number; ny: number } | null = null;
   private discoveryState: { phase: "idle" | "in" | "hold" | "out"; age: number; progress: number; focusGlow: number; targetWalker: Walker | null } = { phase: "idle", age: 0, progress: 0, focusGlow: 0, targetWalker: null };
   private hoverDiscovery = false;
   private reducedMotion = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null : null;
@@ -329,7 +329,12 @@ export class Daydream implements Stage {
   /** Another idea from whoever shared the last one. */
   another() {
     if (this.lastVisitor) {
-      this.visitorSpark(this.lastVisitor.lead, this.lastVisitor.topic, this.lastVisitor.x, this.lastVisitor.y);
+      this.visitorSpark(
+        this.lastVisitor.lead,
+        this.lastVisitor.topic,
+        this.lastVisitor.nx * this.W,
+        this.lastVisitor.ny * this.H,
+      );
       return;
     }
     this.speak(this.lastSpeaker);
@@ -565,9 +570,9 @@ export class Daydream implements Stage {
   spark(w: Walker | null, lead?: string, topic?: string) {
     const s = this.current;
     const text = nextIdea({ species: w?.sp.id, place: s.kind, hour: s.hour, weather: s.weather, topic });
+    this.lastVisitor = null;
     if (w) {
       this.lastSpeaker = w;
-      this.lastVisitor = null;
       w.speaking = Math.max(w.speaking, 8);
       this.setSpeaker(w);
     }
@@ -578,13 +583,21 @@ export class Daydream implements Stage {
   visitorSpark(lead: string, topic: string, x: number, y: number) {
     const s = this.current;
     const text = nextIdea({ place: s.kind, hour: s.hour, weather: s.weather, topic });
+    const nx = x / Math.max(1, this.W);
+    const ny = Math.max(0, y) / Math.max(1, this.H);
     this.lastSpeaker = null;
-    this.lastVisitor = { lead, topic, x, y };
+    this.lastVisitor = { lead, topic, nx, ny };
     this.speakerId = lead === "Crumb" ? -2 : -1;
-    this.hooks.speaker({ x: x / Math.max(1, this.W), y: Math.max(0, y) / Math.max(1, this.H) });
+    this.hooks.speaker({ x: nx, y: ny });
     this.audio.ideaSpark(null, x);
     this.hooks.spark({ lead, text, walkerId: this.speakerId });
     if (this.active) this.draw();
+  }
+
+  storyLine(text: string) {
+    if (this.surprise) this.surprise.line = text;
+    this.moment(text, 3.5);
+    this.report();
   }
 
   grow(x: number, y: number) {
@@ -780,6 +793,7 @@ export class Daydream implements Stage {
     if (this.surprise && !this.surprise.run.update(dt, t)) {
       this.recent = [this.surprise.def.id, ...this.recent].slice(0, 8);
       this.surprise = null;
+      if (this.speakerId !== null && this.speakerId < 0) this.setSpeaker(null);
       this.playPending();
       this.report();
     }
@@ -1763,6 +1777,7 @@ export class Daydream implements Stage {
       this.treats = [];
       if (this.hint.text.includes("press D")) this.hint.until = 0;
       this.lastVisitor = null;
+      if (this.speakerId !== null && this.speakerId < 0) this.setSpeaker(null);
       for (const w of this.walkers) w.target = null;
     }
     for (const w of this.walkers) {

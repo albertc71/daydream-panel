@@ -31,6 +31,16 @@ export type LifeHost = {
 /** Every kind a place may list, plus the flocks and perching songbirds a place with birds has. */
 type Kind = LifeKind | "birds" | "perched";
 
+/** Kind-specific contact shadows restricted strictly to grounded critters and non-airborne modes. */
+const GROUND_SHADOW: Partial<Record<Kind, { rx: number; ry: number; modes: readonly Mode[] }>> = {
+  cat: { rx: 2.8, ry: 0.85, modes: ["walk", "sit", "rest", "sleep", "look"] },
+  deer: { rx: 4.2, ry: 1.1, modes: ["walk", "graze", "look", "rest", "sit", "sleep"] },
+  crabs: { rx: 2.1, ry: 0.65, modes: ["walk", "rest", "sit"] },
+  snail: { rx: 1.9, ry: 0.6, modes: ["walk", "rest", "sit"] },
+  squirrel: { rx: 2.1, ry: 0.65, modes: ["walk", "sit", "rest"] },
+  frogs: { rx: 1.9, ry: 0.65, modes: ["sit", "rest"] },
+};
+
 type Mode =
   | "sit"
   | "in"
@@ -270,11 +280,11 @@ class Habitat {
       if (c.layer !== layer) continue;
       const alpha = c.fadeIn && c.age < 1 ? c.age : 1;
       ctx.globalAlpha = alpha;
-      // Soft contact shadow under grounded critters so silhouettes read cleanly against bright turf or snow.
-      if (c.mode === "walk" || c.mode === "sit" || c.mode === "rest" || c.mode === "graze" || c.mode === "hop") {
+      const shadow = GROUND_SHADOW[c.kind];
+      if (shadow && shadow.modes.includes(c.mode)) {
         ctx.fillStyle = css([12, 16, 36], 0.16 * alpha);
         ctx.beginPath();
-        ctx.ellipse(c.x, c.y - 0.2, 3.6 * u * c.k, 1.0 * u * c.k, 0, 0, TAU);
+        ctx.ellipse(c.x, c.y - 0.2, shadow.rx * u * c.k, shadow.ry * u * c.k, 0, 0, TAU);
         ctx.fill();
       }
       DEFS[c.kind].draw(this, ctx, c);

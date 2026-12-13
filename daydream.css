@@ -39,28 +39,28 @@
 }
 
 .daydream-motif[data-motif="rain"] {
-  color: #7ccca8;
+  color: color-mix(in srgb, #2e9a6e 68%, var(--fg-1));
 }
 
 .daydream-motif[data-motif="flower"] {
-  color: #f49eb0;
+  color: color-mix(in srgb, #c84b6e 68%, var(--fg-1));
 }
 
 .daydream-motif[data-motif="snow"] {
-  color: #8fd2f4;
+  color: color-mix(in srgb, #2e84b8 68%, var(--fg-1));
 }
 
 .daydream-motif[data-motif="sun"],
 .daydream-motif[data-motif="star"] {
-  color: #f2c864;
+  color: color-mix(in srgb, #c28516 70%, var(--fg-1));
 }
 
 .daydream-motif[data-motif="moon"] {
-  color: #c2b8f4;
+  color: color-mix(in srgb, #6e5cc8 68%, var(--fg-1));
 }
 
 .daydream-motif[data-motif="cloud"] {
-  color: #9eb0c8;
+  color: color-mix(in srgb, #5c708e 65%, var(--fg-2));
 }
 
 /* Keep neutral controls with a gentle hover or focus tint without shifting sizes or targets. */

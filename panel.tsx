@@ -252,7 +252,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
   );
   const captionWithMotif = (
     <>
-      <CaptionMotifIcon motif={caption.motif} />
+      {caption.text ? <CaptionMotifIcon motif={caption.motif} /> : null}
       {captionText}
     </>
   );

@@ -4,7 +4,7 @@ import type { RGB } from "./color";
 import type { Treat, Walker } from "./crowd";
 import type { BubbleKind, TreatKind } from "./figure-kit";
 import { pick, rand } from "./rng";
-import type { Scene } from "./world";
+import type { LayerName, Scene } from "./world";
 
 /**
  * Where a surprise draws, back to front: `sky` over the sky and clouds,
@@ -51,6 +51,12 @@ export type Stage = {
   dance: (walker: Walker, seconds: number) => void;
   /** A line in the caption for a few seconds. */
   moment: (text: string, seconds?: number) => void;
+  /** Updates the active surprise's displayed caption immediately (e.g. a tapped second ending). */
+  storyLine: (text: string) => void;
+  /** Maps screen coordinates into a depth layer's parallax coordinates. */
+  toLayer: (layer: LayerName, x: number, y: number) => [number, number];
+  /** Maps a depth layer's parallax coordinates back to screen coordinates. */
+  fromLayer: (layer: LayerName, x: number, y: number) => [number, number];
   /** Darkens or tints the whole scene this frame; call it from update each frame. */
   shade: (alpha: number, color?: RGB) => void;
   /** Light rain over the whole scene for a while, even in sunshine. */

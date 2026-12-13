@@ -1,9 +1,9 @@
 // Nine new interactive surprises: six home-place stories with tap-for-second-ending,
 // and three Fig & Crumb weather visits (wet umbrella, dry petal hat, snow chick).
 
-import { type RGB, TAU, css, darken, lighten, rgb } from "./color";
+import { type RGB, TAU, css, lighten, rgb } from "./color";
 import { blush, ell, path, sparkleShape } from "./figure-kit";
-import { type Layer, type Stage, type Surprise, ease } from "./stage";
+import { type Stage, type Surprise, ease } from "./stage";
 import type { Scene } from "./world";
 
 const VISIT_DUR = 8.0;
@@ -177,13 +177,19 @@ const cloudSheep: Surprise = {
   line: "Three cloud sheep drift by in freshly washed socks",
   fits: (s) => s.kind === "laundry",
   start(st) {
-    const s = st.scene;
-    const u = s.u;
-    const baseY = Math.max(26 * u, s.horizon * 0.62);
+    let age = 0;
     let ending = false;
     let endAge = 0;
-    let flockX = s.W + 30 * u;
     const offsets: [number, number, number][] = [[-36, 4, 0.82], [0, -8, 1.05], [38, 0, 0.84]];
+
+    const metrics = () => {
+      const s = st.scene;
+      const u = s.u;
+      const p = st.prefersReducedMotion ? 0.5 : Math.min(1, age / STORY_DUR);
+      const flockX = s.W + 35 * u - p * (s.W + 90 * u);
+      const baseY = Math.max(26 * u, s.horizon * 0.62);
+      return { s, u, flockX, baseY };
+    };
 
     const drawSheep = (ctx: CanvasRenderingContext2D, x: number, y: number, k: number, kick: number) => {
       ctx.save();
@@ -212,15 +218,16 @@ const cloudSheep: Surprise = {
     };
 
     return {
-      update(dt, t) {
-        const p = st.prefersReducedMotion ? 0.5 : t / STORY_DUR;
-        flockX = s.W + 35 * u - p * (s.W + 90 * u);
+      update(dt) {
+        if (!cloudSheep.fits(st.scene)) return false;
+        age += dt;
         if (ending) endAge += dt;
-        return t < STORY_DUR;
+        return age < STORY_DUR;
       },
-      draw(ctx, layer, t) {
+      draw(ctx, layer) {
         if (layer !== "sky") return;
-        const bob = st.prefersReducedMotion ? 0 : Math.sin(t * 2.4) * 3.5 * u;
+        const { u, flockX, baseY } = metrics();
+        const bob = st.prefersReducedMotion ? 0 : Math.sin(age * 2.4) * 3.5 * u;
         for (let i = 0; i < offsets.length; i++) {
           const [ox, oy, k] = offsets[i];
           const kick = ending && i === 1 ? Math.min(1, st.prefersReducedMotion ? 1 : endAge / 0.55) : 0;
@@ -234,13 +241,16 @@ const cloudSheep: Surprise = {
         }
       },
       tap(x, y) {
-        if (Math.abs(x - flockX) > 64 * u + 22 || Math.abs(y - baseY) > 28 * u + 22) return false;
+        const { u, flockX, baseY } = metrics();
+        const [lx, ly] = st.toLayer("sky", x, y);
+        if (Math.abs(lx - flockX) > 64 * u + 22 || Math.abs(ly - baseY) > 28 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
-          st.moment("One sheep kicks a sock into the air.", 3.5);
-          st.burst(flockX, baseY - 10 * u, 6, { kind: "sparkle", layer: "sky", speed: 14 * u, hue: 0.12 });
-          st.sfx("sparkle", flockX);
+          st.storyLine("One sheep kicks a sock into the air.");
+          const [bx, by] = st.fromLayer("sky", flockX, baseY - 10 * u);
+          st.burst(bx, by, 6, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.12 });
+          st.sfx("sparkle", bx);
         }
         return true;
       },
@@ -253,28 +263,34 @@ const tideBoat: Surprise = {
   line: "The tide delivers a tiny love letter by paper boat",
   fits: (s) => s.kind === "post",
   start(st) {
-    const s = st.scene;
-    const u = s.u;
-    const waterY = s.horizon + (s.groundTop - s.horizon) * 0.55;
-    let boatX = s.W + 24 * u;
+    let age = 0;
     let ending = false;
     let endAge = 0;
 
+    const metrics = () => {
+      const s = st.scene;
+      const u = s.u;
+      const p = st.prefersReducedMotion ? 0.5 : Math.min(1, age / STORY_DUR);
+      const boatX = s.W + 24 * u - p * (s.W + 52 * u);
+      const waterY = s.horizon + (s.groundTop - s.horizon) * 0.55;
+      return { s, u, boatX, waterY };
+    };
+
     return {
-      update(dt, t) {
-        const p = st.prefersReducedMotion ? 0.5 : t / STORY_DUR;
-        boatX = s.W + 24 * u - p * (s.W + 52 * u);
+      update(dt) {
+        if (!tideBoat.fits(st.scene)) return false;
+        age += dt;
         if (ending) endAge += dt;
-        return t < STORY_DUR;
+        return age < STORY_DUR;
       },
-      draw(ctx, layer, t) {
+      draw(ctx, layer) {
         if (layer !== "far") return;
-        const bob = st.prefersReducedMotion ? 0 : Math.sin(t * 3.6) * 2 * u;
+        const { u, boatX, waterY } = metrics();
+        const bob = st.prefersReducedMotion ? 0 : Math.sin(age * 3.6) * 2 * u;
         const y = waterY + bob;
         ctx.save();
         ctx.translate(boatX, y);
         ctx.scale(u, u);
-        // Paper boat hull & coral sail.
         ctx.beginPath();
         ctx.moveTo(-13, 0);
         ctx.lineTo(13, 0);
@@ -298,13 +314,16 @@ const tideBoat: Surprise = {
         }
       },
       tap(x, y) {
-        if (Math.hypot(x - boatX, y - waterY) > 28 * u + 22) return false;
+        const { u, boatX, waterY } = metrics();
+        const [lx, ly] = st.toLayer("far", x, y);
+        if (Math.hypot(lx - boatX, ly - waterY) > 28 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
-          st.moment("The reply sails back.", 3.5);
-          st.burst(boatX, waterY - 8 * u, 6, { kind: "sparkle", layer: "far", speed: 14 * u, hue: 0.96 });
-          st.sfx("sparkle", boatX);
+          st.storyLine("The reply sails back.");
+          const [bx, by] = st.fromLayer("far", boatX, waterY - 8 * u);
+          st.burst(bx, by, 6, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.96 });
+          st.sfx("sparkle", bx);
         }
         return true;
       },
@@ -317,23 +336,32 @@ const glassBlooms: Surprise = {
   line: "Five flowers wake up to say goodnight",
   fits: (s) => s.kind === "glass",
   start(st) {
-    const s = st.scene;
-    const u = s.u;
-    const y = s.groundTop + (s.bandTop - s.groundTop) * 0.45;
-    const xs = [0.18, 0.31, 0.44, 0.57, 0.7].map((f) => s.W * f);
+    let age = 0;
     let ending = false;
     let endAge = 0;
+    const fracs = [0.18, 0.31, 0.44, 0.57, 0.7];
+
+    const metrics = () => {
+      const s = st.scene;
+      const u = s.u;
+      const y = s.groundTop + (s.bandTop - s.groundTop) * 0.45;
+      const xs = fracs.map((f) => s.W * f);
+      return { s, u, y, xs };
+    };
 
     return {
-      update(dt, t) {
+      update(dt) {
+        if (!glassBlooms.fits(st.scene)) return false;
+        age += dt;
         if (ending) endAge += dt;
-        return t < STORY_DUR;
+        return age < STORY_DUR;
       },
-      draw(ctx, layer, t) {
+      draw(ctx, layer) {
         if (layer !== "ground") return;
-        const fadeOut = t > STORY_DUR - 1.2 ? Math.max(0, (STORY_DUR - t) / 1.2) : 1;
+        const { s, u, y, xs } = metrics();
+        const fadeOut = age > STORY_DUR - 1.2 ? Math.max(0, (STORY_DUR - age) / 1.2) : 1;
         for (let i = 0; i < xs.length; i++) {
-          const open = st.prefersReducedMotion ? 1 : ease((t - i * 0.55) / 0.7) * fadeOut;
+          const open = st.prefersReducedMotion ? 1 : ease((age - i * 0.55) / 0.7) * fadeOut;
           drawSunFlower(ctx, xs[i], y + (i % 2 ? 3 : -2) * u, u * 0.95, open);
         }
         if (ending) {
@@ -345,12 +373,13 @@ const glassBlooms: Surprise = {
         }
       },
       tap(x, yTap) {
+        const { s, u, y, xs } = metrics();
         if (x < xs[0] - 26 || x > xs[xs.length - 1] + 26 || Math.abs(yTap - y) > 24 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
           const basil = st.walkers.find((w) => !w.guest && !w.leaving && w.sp.id === "basil");
-          st.moment(basil ? "One last flower blooms by Basil." : "One last flower blooms beside the pots.", 3.5);
+          st.storyLine(basil ? "One last flower blooms by Basil." : "One last flower blooms beside the pots.");
           st.burst(basil ? basil.x : s.W * 0.83, y - 6 * u, 7, { kind: "sparkle", layer: "ground", speed: 12 * u, hue: 0.14 });
           st.sfx("sparkle", x);
         }
@@ -365,13 +394,19 @@ const bookFlock: Surprise = {
   line: "Three books take flight like migrating geese",
   fits: (s) => s.kind === "books",
   start(st) {
-    const s = st.scene;
-    const u = s.u;
-    const baseY = Math.max(24 * u, s.horizon * 0.52);
-    let flockX = -30 * u;
+    let age = 0;
     let ending = false;
     let endAge = 0;
     const books: [number, number, number][] = [[-28, 6, 0.78], [0, -6, 0.96], [24, 10, 0.66]];
+
+    const metrics = () => {
+      const s = st.scene;
+      const u = s.u;
+      const p = st.prefersReducedMotion ? 0.5 : Math.min(1, age / STORY_DUR);
+      const flockX = -30 * u + p * (s.W + 70 * u);
+      const baseY = Math.max(24 * u, s.horizon * 0.52);
+      return { s, u, flockX, baseY };
+    };
 
     const drawOpenBook = (ctx: CanvasRenderingContext2D, x: number, y: number, k: number, flap: number) => {
       ctx.save();
@@ -397,34 +432,42 @@ const bookFlock: Surprise = {
     };
 
     return {
-      update(dt, t) {
-        const p = st.prefersReducedMotion ? 0.5 : t / STORY_DUR;
-        flockX = -30 * u + p * (s.W + 70 * u);
+      update(dt) {
+        if (!bookFlock.fits(st.scene)) return false;
+        age += dt;
         if (ending) endAge += dt;
-        return t < STORY_DUR;
+        return age < STORY_DUR;
       },
-      draw(ctx, layer, t) {
-        if (layer !== "sky") return;
-        for (let i = 0; i < books.length; i++) {
-          const [ox, oy, k] = books[i];
-          const flap = st.prefersReducedMotion ? 0.25 : Math.sin(t * 6.5 + i * 1.1) * 0.5 + 0.3;
-          drawOpenBook(ctx, flockX + ox * u, baseY + oy * u - flap * 3 * u, u * k, flap);
+      draw(ctx, layer) {
+        const { s, u, flockX, baseY } = metrics();
+        if (layer === "sky") {
+          for (let i = 0; i < books.length; i++) {
+            const [ox, oy, k] = books[i];
+            const flap = st.prefersReducedMotion ? 0.25 : Math.sin(age * 6.5 + i * 1.1) * 0.5 + 0.3;
+            drawOpenBook(ctx, flockX + ox * u, baseY + oy * u - flap * 3 * u, u * k, flap);
+          }
+          return;
         }
-        if (ending) {
+        // Draw the dropped love note on front so it stays visible in front of the mountains and bookshop.
+        if (layer === "front" && ending) {
+          const [sx, sy] = st.fromLayer("sky", flockX, baseY);
           const a = st.prefersReducedMotion ? 0.6 : Math.min(1, endAge / 2.2);
-          const nx = flockX + Math.sin(a * 6) * 8 * u;
-          const ny = baseY + 6 * u + a * (s.bandTop - baseY);
-          drawLetter(ctx, nx, ny, u * 0.78, Math.sin(a * 6) * 0.25);
+          const nx = sx + Math.sin(a * 6) * 8 * u;
+          const ny = sy + 6 * u + a * Math.max(16 * u, s.bandTop - sy);
+          drawLetter(ctx, nx, ny, u * 0.82, Math.sin(a * 6) * 0.25);
         }
       },
       tap(x, y) {
-        if (Math.abs(x - flockX) > 48 * u + 22 || Math.abs(y - baseY) > 24 * u + 22) return false;
+        const { u, flockX, baseY } = metrics();
+        const [lx, ly] = st.toLayer("sky", x, y);
+        if (Math.abs(lx - flockX) > 48 * u + 22 || Math.abs(ly - baseY) > 24 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
-          st.moment("One book drops a little love note.", 3.5);
-          st.burst(flockX, baseY, 6, { kind: "sparkle", layer: "sky", speed: 12 * u, hue: 0.1 });
-          st.sfx("sparkle", flockX);
+          st.storyLine("One book drops a little love note.");
+          const [bx, by] = st.fromLayer("sky", flockX, baseY);
+          st.burst(bx, by, 6, { kind: "sparkle", layer: "front", speed: 12 * u, hue: 0.1 });
+          st.sfx("sparkle", bx);
         }
         return true;
       },
@@ -437,27 +480,33 @@ const pearParade: Surprise = {
   line: "Two pears roll home, and a third follows on foot",
   fits: (s) => s.kind === "pear",
   start(st) {
-    const s = st.scene;
-    const u = s.u;
-    const y = s.bandTop + (s.bandBottom - s.bandTop) * 0.65;
-    let leadX = -26 * u;
+    let age = 0;
     let ending = false;
     let endAge = 0;
 
+    const metrics = () => {
+      const s = st.scene;
+      const u = s.u;
+      const p = st.prefersReducedMotion ? 0.5 : Math.min(1, age / STORY_DUR);
+      const leadX = -20 * u + p * (s.W + 76 * u);
+      const y = s.bandTop + (s.bandBottom - s.bandTop) * 0.65;
+      return { s, u, leadX, y };
+    };
+
     return {
-      update(dt, t) {
-        const p = st.prefersReducedMotion ? 0.5 : t / STORY_DUR;
-        leadX = -20 * u + p * (s.W + 76 * u);
+      update(dt) {
+        if (!pearParade.fits(st.scene)) return false;
+        age += dt;
         if (ending) endAge += dt;
-        return t < STORY_DUR;
+        return age < STORY_DUR;
       },
-      draw(ctx, layer, t) {
+      draw(ctx, layer) {
         if (layer !== "ground") return;
-        const roll = st.prefersReducedMotion ? 0 : t * 4.2;
+        const { u, leadX, y } = metrics();
+        const roll = st.prefersReducedMotion ? 0 : age * 4.2;
         drawPearProp(ctx, leadX, y - 4 * u, u * 0.9, roll, false);
         drawPearProp(ctx, leadX - 22 * u, y - 4 * u, u * 1.0, roll + 1.2, false);
-        // Third pear walking on two little feet.
-        const step = st.prefersReducedMotion ? 0 : Math.sin(t * 9) * 2 * u;
+        const step = st.prefersReducedMotion ? 0 : Math.sin(age * 9) * 2 * u;
         const wx = leadX - 44 * u;
         ctx.strokeStyle = css(rgb(0x613421));
         ctx.lineWidth = 1.1 * u;
@@ -480,11 +529,12 @@ const pearParade: Surprise = {
         }
       },
       tap(x, yTap) {
+        const { u, leadX, y } = metrics();
         if (x < leadX - 64 * u - 22 || x > leadX + 20 * u + 22 || Math.abs(yTap - y) > 22 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
-          st.moment("One more pear joins the procession.", 3.5);
+          st.storyLine("One more pear joins the procession.");
           st.burst(leadX - 44 * u, y - 8 * u, 6, { kind: "sparkle", layer: "ground", speed: 12 * u, hue: 0.22 });
           st.sfx("sparkle", leadX - 22 * u);
         }
@@ -499,55 +549,69 @@ const moonFerry: Surprise = {
   line: "The last ferry brings three sleepy stars home",
   fits: (s) => s.kind === "ferry",
   start(st) {
-    const s = st.scene;
-    const u = s.u;
-    const waterY = s.horizon + (s.groundTop - s.horizon) * 0.6;
-    let boatX = s.W + 30 * u;
+    let age = 0;
     let ending = false;
     let endAge = 0;
 
+    const metrics = () => {
+      const s = st.scene;
+      const u = s.u;
+      const p = st.prefersReducedMotion ? 0.5 : Math.min(1, age / STORY_DUR);
+      const boatX = s.W + 30 * u - p * (s.W + 68 * u);
+      const waterY = s.horizon + (s.groundTop - s.horizon) * 0.6;
+      return { s, u, boatX, waterY };
+    };
+
     return {
-      update(dt, t) {
-        const p = st.prefersReducedMotion ? 0.5 : t / STORY_DUR;
-        boatX = s.W + 30 * u - p * (s.W + 68 * u);
+      update(dt) {
+        if (!moonFerry.fits(st.scene)) return false;
+        age += dt;
         if (ending) endAge += dt;
-        return t < STORY_DUR;
+        return age < STORY_DUR;
       },
-      draw(ctx, layer, t) {
-        if (layer !== "far") return;
-        const bob = st.prefersReducedMotion ? 0 : Math.sin(t * 2.6) * 2.2 * u;
+      draw(ctx, layer) {
+        const { s, u, boatX, waterY } = metrics();
+        const bob = st.prefersReducedMotion ? 0 : Math.sin(age * 2.6) * 2.2 * u;
         const y = waterY + bob;
-        // Crescent moon ferry boat.
-        ctx.save();
-        ctx.translate(boatX, y);
-        ctx.scale(u, u);
-        ctx.beginPath();
-        ctx.moveTo(-24, -6);
-        ctx.quadraticCurveTo(-5, 5, 24, -7);
-        ctx.quadraticCurveTo(18, 6, 0, 6.5);
-        ctx.quadraticCurveTo(-18, 6, -24, -6);
-        ctx.closePath();
-        path(ctx, rgb(0xffdc79), rgb(0xc88665));
-        ctx.restore();
-        drawSleepyStar(ctx, boatX - 10 * u, y - 8 * u, u * 0.82, -0.2);
-        drawSleepyStar(ctx, boatX, y - 11 * u, u * 1.0, 0);
-        if (!ending) {
-          drawSleepyStar(ctx, boatX + 10 * u, y - 7 * u, u * 0.68, 0.2);
-        } else {
+        if (layer === "far") {
+          ctx.save();
+          ctx.translate(boatX, y);
+          ctx.scale(u, u);
+          ctx.beginPath();
+          ctx.moveTo(-24, -6);
+          ctx.quadraticCurveTo(-5, 5, 24, -7);
+          ctx.quadraticCurveTo(18, 6, 0, 6.5);
+          ctx.quadraticCurveTo(-18, 6, -24, -6);
+          ctx.closePath();
+          path(ctx, rgb(0xffdc79), rgb(0xc88665));
+          ctx.restore();
+          drawSleepyStar(ctx, boatX - 10 * u, y - 8 * u, u * 0.82, -0.2);
+          drawSleepyStar(ctx, boatX, y - 11 * u, u * 1.0, 0);
+          if (!ending) {
+            drawSleepyStar(ctx, boatX + 10 * u, y - 7 * u, u * 0.68, 0.2);
+          }
+          return;
+        }
+        // Draw the ashore-hopping star on front so it clears the opaque near pier.
+        if (layer === "front" && ending) {
+          const [startX, startY] = st.fromLayer("far", boatX + 10 * u, y - 7 * u);
           const a = st.prefersReducedMotion ? 1 : ease(Math.min(1, endAge / 0.85));
-          const sx = boatX + 10 * u + a * 18 * u;
-          const sy = y - 7 * u + a * (s.bandTop - y) - Math.sin(a * Math.PI) * 16 * u;
-          drawSleepyStar(ctx, sx, sy, u * 0.72, a * 0.4);
+          const sx = startX + a * 18 * u;
+          const sy = startY + a * (s.bandTop - startY) - Math.sin(a * Math.PI) * 16 * u;
+          drawSleepyStar(ctx, sx, sy, u * 0.74, a * 0.4);
         }
       },
       tap(x, yTap) {
-        if (Math.hypot(x - boatX, yTap - waterY) > 32 * u + 22) return false;
+        const { u, boatX, waterY } = metrics();
+        const [lx, ly] = st.toLayer("far", x, yTap);
+        if (Math.hypot(lx - boatX, ly - waterY) > 32 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
-          st.moment("The smallest star hops ashore.", 3.5);
-          st.burst(boatX + 10 * u, waterY - 8 * u, 7, { kind: "sparkle", layer: "far", speed: 14 * u, hue: 0.14 });
-          st.sfx("sparkle", boatX);
+          st.storyLine("The smallest star hops ashore.");
+          const [bx, by] = st.fromLayer("far", boatX + 10 * u, waterY - 8 * u);
+          st.burst(bx, by, 7, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.14 });
+          st.sfx("sparkle", bx);
         }
         return true;
       },
@@ -562,7 +626,6 @@ function drawFig(ctx: CanvasRenderingContext2D, x: number, y: number, k: number,
   ctx.translate(x, y);
   ctx.scale(k, k * (1 - duck * 0.05));
   ctx.rotate(duck * 0.08 - (happy ? 0.05 : 0));
-  // Long curling dormouse tail.
   ctx.lineCap = "round";
   ctx.strokeStyle = css(rgb(0x522f30));
   ctx.lineWidth = 2.4;
@@ -574,7 +637,6 @@ function drawFig(ctx: CanvasRenderingContext2D, x: number, y: number, k: number,
   ctx.strokeStyle = css(rgb(0xf6a26c));
   ctx.lineWidth = 1.25;
   ctx.stroke();
-  // Feet & round warm body.
   ell(ctx, -3, -1, 2.3, 1.2);
   path(ctx, rgb(0xa95f38), rgb(0x522f30));
   ell(ctx, 3.5, -1, 2.3, 1.2);
@@ -583,7 +645,6 @@ function drawFig(ctx: CanvasRenderingContext2D, x: number, y: number, k: number,
   path(ctx, rgb(0xbd663b), rgb(0x522f30));
   ell(ctx, 0.8, -4.6, 3.9, 3.2);
   path(ctx, rgb(0xffe6bb));
-  // Red kerchief/scarf.
   ctx.beginPath();
   ctx.roundRect(-5.8, -10.8, 12.2, 2.8, 1.2);
   path(ctx, rgb(0xeb5744), rgb(0x522f30));
@@ -594,19 +655,16 @@ function drawFig(ctx: CanvasRenderingContext2D, x: number, y: number, k: number,
   ctx.quadraticCurveTo(-4.6, -7, -3.6, -8.8);
   ctx.closePath();
   path(ctx, rgb(0xed5e4e), rgb(0x522f30));
-  // Big round ears with pink insides.
   for (const [ex, ey, r] of [[-5.2, -16.8, 3.4], [5.4, -17, 3.6]] as const) {
     ell(ctx, ex, ey, r, r);
     path(ctx, rgb(0xb96640), rgb(0x522f30));
     ell(ctx, ex, ey, r * 0.62, r * 0.62);
     path(ctx, rgb(0xfcaa8c));
   }
-  // Head & cream cheeks.
   ell(ctx, 0.4, -13.6, 7.2, 5.2);
   path(ctx, rgb(0xd98643), rgb(0x522f30));
   ell(ctx, 0.5, -11.6, 6.4, 3.1);
   path(ctx, rgb(0xffebca));
-  // Eyes: bright catchlights or happy arcs.
   if (happy) {
     ctx.strokeStyle = css(rgb(0x2b1e32));
     ctx.lineWidth = 0.9;
@@ -641,7 +699,6 @@ function drawCrumb(ctx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   ctx.translate(x, y - liftY);
   ctx.scale(k, k);
   ctx.rotate(liftY > 0.2 ? -0.1 : 0);
-  // Little orange feet.
   ctx.strokeStyle = css(rgb(0xaf592b));
   ctx.lineWidth = 0.9;
   ctx.lineCap = "round";
@@ -653,20 +710,16 @@ function drawCrumb(ctx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   ctx.lineTo(1.6, -0.4);
   ctx.lineTo(2.8, -0.2);
   ctx.stroke();
-  // Round yellow chick body + head tuft.
   ell(ctx, 0.2, -6.2, 5.2, 4.8);
   path(ctx, rgb(0xffce4d), rgb(0x693b29));
   ell(ctx, 0.8, -4.4, 3.4, 2.4);
   path(ctx, rgb(0xfff2b5));
-  // Tuft.
   ell(ctx, -0.8, -11.4, 1.3, 1.5, -0.3);
   path(ctx, rgb(0xffce4d), rgb(0x693b29));
   ell(ctx, 1.4, -11.4, 1.2, 1.4, 0.3);
   path(ctx, rgb(0xffce4d), rgb(0x693b29));
-  // Wing.
   ell(ctx, -4, -5.6, 2.2, 1.5, -0.35);
   path(ctx, rgb(0xf6ac35), rgb(0x693b29));
-  // Teal/green scarf.
   ctx.beginPath();
   ctx.roundRect(-3.4, -3.5, 7.2, 1.9, 0.8);
   path(ctx, rgb(0x3ba888), rgb(0x265b55));
@@ -677,7 +730,6 @@ function drawCrumb(ctx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   ctx.lineTo(-2.2, -1.6);
   ctx.closePath();
   path(ctx, rgb(0x3ba888), rgb(0x265b55));
-  // Eyes & beak.
   if (happy) {
     ctx.strokeStyle = css(rgb(0x352234));
     ctx.lineWidth = 0.85;
@@ -738,23 +790,26 @@ function drawLeafUmbrella(ctx: CanvasRenderingContext2D, x: number, y: number, k
   ctx.restore();
 }
 
-function pickClearSpot(st: Stage): number {
+/** Pick a clear stretch of the path scored across the full pair-and-prop width. */
+function pickClearSpotFrac(st: Stage): number {
   const s = st.scene;
   const u = s.u;
-  const minX = Math.min(s.W * 0.3, 40 * u);
-  const maxX = Math.max(s.W * 0.7, s.W - 50 * u);
-  const candidates = [0.24, 0.37, 0.5, 0.63, 0.76].map((f) => Math.max(minX, Math.min(maxX, s.W * f)));
+  const minX = Math.min(s.W * 0.25, 32 * u);
+  const maxX = Math.max(s.W * 0.65, s.W - 56 * u);
+  const candidates = [0.22, 0.35, 0.48, 0.6, 0.72].map((f) => Math.max(minX, Math.min(maxX, s.W * f)));
   let best = candidates[2];
   let bestScore = -Infinity;
   for (const cx of candidates) {
+    // Full span from Fig's left edge through Crumb and the side snow chick / umbrella.
+    const left = cx - 12 * u;
+    const right = cx + 38 * u;
     let score = 0;
     for (const w of st.walkers) {
-      const dist = Math.abs(w.x - cx);
-      // Strongly avoid covering whoever is speaking or being held/dragged.
+      const dist = w.x < left ? left - w.x : w.x > right ? w.x - right : 0;
       if (w.speaking > 0 || w.state === "held" || w.state === "fall") {
-        score -= dist < 56 * u ? (56 * u - dist) * 10 : 0;
+        score -= dist < 30 * u ? (30 * u - dist) * 12 : 0;
       } else {
-        score -= dist < 34 * u ? (34 * u - dist) * 2 : 0;
+        score -= dist < 18 * u ? (18 * u - dist) * 2 : 0;
       }
     }
     if (score > bestScore) {
@@ -762,7 +817,7 @@ function pickClearSpot(st: Stage): number {
       best = cx;
     }
   }
-  return best;
+  return best / Math.max(1, s.W);
 }
 
 function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow", line: string, fits: (s: Scene) => boolean): Surprise {
@@ -771,34 +826,36 @@ function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow"
     line,
     fits,
     start(st) {
-      const s = st.scene;
-      const u = s.u;
-      const spotX = pickClearSpot(st);
-      const spotY = s.bandTop + (s.bandBottom - s.bandTop) * 0.62;
-      const side = spotX < s.W * 0.5 ? -1 : 1;
-      const edgeX = side < 0 ? -36 * u : s.W + 36 * u;
-      let figX = spotX;
-      let crumbX = spotX + 16 * u;
+      let age = 0;
+      const spotFrac = pickClearSpotFrac(st);
+      const side = spotFrac < 0.5 ? -1 : 1;
+
+      const metrics = () => {
+        const s = st.scene;
+        const u = s.u;
+        const spotX = Math.max(24 * u, Math.min(s.W - 44 * u, spotFrac * s.W));
+        const spotY = s.bandTop + (s.bandBottom - s.bandTop) * 0.62;
+        const edgeX = side < 0 ? -36 * u : s.W + 36 * u;
+        let figX = spotX;
+        if (!st.prefersReducedMotion) {
+          if (age < 1.2) figX = edgeX + (spotX - edgeX) * ease(age / 1.2);
+          else if (age > VISIT_DUR - 1.4) figX = spotX + (edgeX - spotX) * ease((age - (VISIT_DUR - 1.4)) / 1.4);
+        }
+        const crumbX = figX + 16 * u;
+        return { s, u, spotY, figX, crumbX };
+      };
 
       return {
-        update(_dt, t) {
-          if (st.prefersReducedMotion) {
-            figX = spotX;
-          } else if (t < 1.2) {
-            const p = ease(t / 1.2);
-            figX = edgeX + (spotX - edgeX) * p;
-          } else if (t > VISIT_DUR - 1.4) {
-            const p = ease((t - (VISIT_DUR - 1.4)) / 1.4);
-            figX = spotX + (edgeX - spotX) * p;
-          } else {
-            figX = spotX;
-          }
-          crumbX = figX + 16 * u;
-          return t < VISIT_DUR;
+        update(dt) {
+          if (!fits(st.scene)) return false;
+          age += dt;
+          return age < VISIT_DUR;
         },
-        draw(ctx, layer, t) {
-          if (layer !== "front") return;
-          const actT = st.prefersReducedMotion ? 1 : Math.max(0, Math.min(1, (t - 1.2) / 3.0));
+        draw(ctx, layer) {
+          // Draw on ground so Fig and Crumb sit naturally on the path behind walkers and rain.
+          if (layer !== "ground") return;
+          const { s, u, spotY, figX, crumbX } = metrics();
+          const actT = st.prefersReducedMotion ? 1 : Math.max(0, Math.min(1, (age - 1.2) / 3.0));
           const a = ease(actT / 0.45);
           const b = ease((actT - 0.38) / 0.36);
           const c = ease((actT - 0.72) / 0.22);
@@ -806,7 +863,6 @@ function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow"
           const liftY = Math.sin(b * Math.PI) * 3.5 * u;
           const happy = c > 0.5;
 
-          // Contact shadows under Fig and Crumb.
           ctx.fillStyle = css([16, 20, 48], 0.22);
           ctx.beginPath();
           ctx.ellipse(figX, spotY - 0.4, 9 * u, 2 * u, 0, 0, TAU);
@@ -853,7 +909,6 @@ function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow"
               ctx.restore();
             }
           } else {
-            // Tiny snow chick built beside them, with Crumb's matching teal scarf.
             const sx = crumbX + 15 * u;
             ctx.save();
             ctx.translate(sx + (1 - a) * 7 * u, spotY);
@@ -880,7 +935,6 @@ function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow"
               ctx.lineTo(-0.2, -7.2);
               ctx.closePath();
               path(ctx, rgb(0xee822a));
-              // Matching teal/green scarf.
               ctx.beginPath();
               ctx.roundRect(-3.4, -6.2, 6.8, 1.6, 0.7);
               path(ctx, rgb(0x309e88), rgb(0x265b55));
@@ -907,6 +961,7 @@ function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow"
           }
         },
         tap(x, y) {
+          const { u, spotY, figX, crumbX } = metrics();
           const hitR = Math.max(22, 13 * u);
           if (Math.hypot(x - figX, y - (spotY - 10 * u)) <= hitR) {
             st.visitorSpark("Fig", id, figX, spotY - 18 * u);
