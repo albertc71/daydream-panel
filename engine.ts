@@ -589,7 +589,7 @@ export class Daydream implements Stage {
     this.lastVisitor = { lead, topic, nx, ny };
     this.speakerId = lead === "Crumb" ? -2 : -1;
     this.hooks.speaker({ x: nx, y: ny });
-    this.audio.ideaSpark(null, x);
+    this.audio.ideaSpark(lead === "Crumb" ? "crumb" : "fig", x);
     this.hooks.spark({ lead, text, walkerId: this.speakerId });
     if (this.active) this.draw();
   }

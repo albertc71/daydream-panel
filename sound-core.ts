@@ -1,5 +1,6 @@
 // Shared Web Audio foundation for Daydream: lazy AudioContext lifecycle,
-// master compressor & procedural reverb, noise buffers, and cozy acoustic voices.
+// master compressor, highpassed stereo reverb, 5-lane stereo panner/delay buses,
+// lazy Karplus-Strong plucked buffers, and PeriodicWave acoustic voices.
 
 export type AudioBus = "music" | "sfx" | "ambient";
 
@@ -9,6 +10,9 @@ export type LeadInstrument =
   | "musicbox"
   | "rhodes"
   | "piano"
+  | "feltPiano"
+  | "nylonGuitar"
+  | "moonBell"
   | "celesta"
   | "kalimba"
   | "oud"
@@ -35,6 +39,44 @@ export type PercStyle =
   | "handDrum"
   | "windChime";
 
+type PluckFamily = "nylon" | "harp" | "koto" | "shamisen" | "oud" | "kalimba";
+type WaveKind = "feltPiano" | "uprightPiano" | "accordion" | "rhodes" | "flute" | "strings";
+
+type StereoLane = {
+  dry: GainNode;
+  wet: GainNode;
+};
+
+type SceneBusEntry = {
+  token: GainNode;
+  lanes: StereoLane[];
+  expiresAt: number;
+};
+
+const LANE_PANS = [-0.52, -0.26, 0, 0.26, 0.52] as const;
+const LANE_DELAYS = [0.006, 0.0025, 0, 0.0025, 0.006] as const;
+
+const PLUCK_CONFIG: Record<
+  PluckFamily,
+  { anchors: readonly [number, number, number]; dur: number; damp: number; blend: number; pickPos: number; seed: number }
+> = {
+  nylon: { anchors: [130.8128, 261.6256, 523.2511], dur: 1.55, damp: 0.9945, blend: 0.58, pickPos: 0.24, seed: 0x31a7c1 },
+  harp: { anchors: [130.8128, 261.6256, 523.2511], dur: 1.85, damp: 0.9968, blend: 0.52, pickPos: 0.36, seed: 0x4b219f },
+  koto: { anchors: [146.8324, 293.6648, 587.3295], dur: 1.45, damp: 0.9935, blend: 0.68, pickPos: 0.14, seed: 0x73e412 },
+  shamisen: { anchors: [146.8324, 293.6648, 587.3295], dur: 1.05, damp: 0.989, blend: 0.76, pickPos: 0.11, seed: 0x89f025 },
+  oud: { anchors: [110.0, 220.0, 440.0], dur: 1.5, damp: 0.9925, blend: 0.62, pickPos: 0.2, seed: 0x5c8831 },
+  kalimba: { anchors: [261.6256, 523.2511, 1046.5023], dur: 1.25, damp: 0.995, blend: 0.44, pickPos: 0.42, seed: 0x29d4e7 },
+};
+
+const WAVE_HARMONICS: Record<WaveKind, readonly number[]> = {
+  feltPiano: [0, 1.0, 0.36, 0.13, 0.055, 0.022, 0.009, 0.004],
+  uprightPiano: [0, 1.0, 0.56, 0.27, 0.13, 0.065, 0.032, 0.015, 0.008],
+  accordion: [0, 1.0, 0.6, 0.34, 0.21, 0.13, 0.075, 0.04, 0.02],
+  rhodes: [0, 1.0, 0.22, 0.075, 0.028, 0.012, 0.005],
+  flute: [0, 1.0, 0.28, 0.085, 0.026, 0.009],
+  strings: [0, 1.0, 0.5, 0.3, 0.18, 0.11, 0.065, 0.038, 0.02, 0.01],
+};
+
 export const mtof = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
 export const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -52,7 +94,7 @@ function getAudioContextCtor(): typeof AudioContext | null {
   return g.AudioContext ?? g.webkitAudioContext ?? null;
 }
 
-/** Deterministic fast PRNG for reproducible smooth noise buffers. */
+/** Deterministic fast PRNG for reproducible smooth noise and Karplus-Strong excitation. */
 function makeNoiseRng(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -82,13 +124,24 @@ export class SoundCore {
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private musicDuck: GainNode | null = null;
+  private musicMotifGain: GainNode | null = null;
+  private musicReverbGate: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private sfxReverbGate: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  private reverbHP: BiquadFilterNode | null = null;
   private reverbNode: ConvolverNode | null = null;
   private reverbGain: GainNode | null = null;
+  private laneBanks = new Map<AudioNode, StereoLane[]>();
+  private musicLanes: StereoLane[] | null = null;
+  private activeSceneBus: SceneBusEntry | null = null;
+  private fadingSceneBuses: SceneBusEntry[] = [];
+
   private whiteBuf: AudioBuffer | null = null;
   private pinkBuf: AudioBuffer | null = null;
   private brownBuf: AudioBuffer | null = null;
+  private pluckBuffers = new Map<string, { buf: AudioBuffer; baseFreq: number }>();
+  private waves = new Map<WaveKind, PeriodicWave>();
 
   // Each option starts silent until its own preference arrives.
   private active = false;
@@ -169,6 +222,10 @@ export class SoundCore {
     return this.musicDuck;
   }
 
+  get musicMotifOutput(): GainNode | null {
+    return this.musicMotifGain;
+  }
+
   get sfxOutput(): GainNode | null {
     return this.sfxGain;
   }
@@ -177,8 +234,8 @@ export class SoundCore {
     return this.ambientGain;
   }
 
-  get reverbInput(): ConvolverNode | null {
-    return this.reverbNode;
+  get reverbInput(): AudioNode | null {
+    return this.reverbHP ?? this.reverbNode;
   }
 
   get whiteNoise(): AudioBuffer | null {
@@ -194,6 +251,70 @@ export class SoundCore {
   get brownNoise(): AudioBuffer | null {
     if (!this.brownBuf && this.ctx) this.brownBuf = this.buildNoise(this.ctx, "brown", 3);
     return this.brownBuf;
+  }
+
+  /** Crossfade to a fresh per-scene fade wrapper ahead of the shared 5-lane music bus with zero timers. */
+  crossfadeMusicBus(fadeInSec = 1.15, fadeOutSec = 1.0): GainNode | null {
+    const ctx = this.ctx;
+    const sharedLanes = this.musicLanes;
+    if (!ctx || !sharedLanes) return null;
+    const now = ctx.currentTime;
+    this.retireExpiredSceneBuses(now);
+
+    if (this.activeSceneBus) {
+      const prev = this.activeSceneBus;
+      for (const lane of prev.lanes) {
+        rampParam(lane.dry.gain, 0, now, fadeOutSec);
+        rampParam(lane.wet.gain, 0, now, fadeOutSec);
+      }
+      prev.expiresAt = now + fadeOutSec + 0.15;
+      this.fadingSceneBuses.push(prev);
+      this.activeSceneBus = null;
+    }
+
+    const token = ctx.createGain();
+    const lanes: StereoLane[] = sharedLanes.map((shared) => {
+      const dry = ctx.createGain();
+      dry.gain.setValueAtTime(0.0001, now);
+      dry.gain.linearRampToValueAtTime(1, now + fadeInSec);
+      dry.connect(shared.dry);
+
+      const wet = ctx.createGain();
+      wet.gain.setValueAtTime(0.0001, now);
+      wet.gain.linearRampToValueAtTime(1, now + fadeInSec);
+      wet.connect(shared.wet);
+
+      return { dry, wet };
+    });
+    const entry: SceneBusEntry = { token, lanes, expiresAt: Infinity };
+    this.activeSceneBus = entry;
+    this.laneBanks.set(token, lanes);
+    return token;
+  }
+
+  private disconnectSceneBus(entry: SceneBusEntry) {
+    this.laneBanks.delete(entry.token);
+    for (const lane of entry.lanes) {
+      try {
+        lane.dry.disconnect();
+        lane.wet.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    }
+  }
+
+  private retireExpiredSceneBuses(now: number) {
+    if (!this.fadingSceneBuses.length) return;
+    const keep: SceneBusEntry[] = [];
+    for (const entry of this.fadingSceneBuses) {
+      if (now >= entry.expiresAt) {
+        this.disconnectSceneBus(entry);
+      } else {
+        keep.push(entry);
+      }
+    }
+    this.fadingSceneBuses = keep;
   }
 
   /** Rate-limit noisy events so bursts never clip or overwhelm the ear. */
@@ -233,17 +354,19 @@ export class SoundCore {
     }
   }
 
-  /** Gently dip the soundtrack for a moment so a fanfare or thunder shines. */
+  /** Gently dip the soundtrack for a moment so a fanfare, motif or thunder shines. */
   duckMusic(level = 0.62, holdSec = 1.2) {
     const ctx = this.ctx;
     const node = this.musicDuck;
     if (!ctx || !node || !this.musicOn || !this.active) return;
     const now = ctx.currentTime;
+    const target = clamp(level, 0.25, 1);
     try {
       node.gain.cancelScheduledValues(now);
-      node.gain.setValueAtTime(node.gain.value, now);
-      node.gain.linearRampToValueAtTime(clamp(level, 0.25, 1), now + 0.14);
-      node.gain.setValueAtTime(clamp(level, 0.25, 1), now + 0.14 + holdSec);
+      const cur = Number.isFinite(node.gain.value) ? node.gain.value : 1;
+      node.gain.setValueAtTime(cur, now);
+      node.gain.linearRampToValueAtTime(target, now + 0.14);
+      node.gain.setValueAtTime(target, now + 0.14 + holdSec);
       node.gain.linearRampToValueAtTime(1, now + 0.14 + holdSec + 0.9);
     } catch {
       // Ignore on teardown.
@@ -252,20 +375,38 @@ export class SoundCore {
 
   destroy() {
     this.destroyed = true;
-    if (this.sleepTimer) clearTimeout(this.sleepTimer);
+    if (this.sleepTimer) {
+      clearTimeout(this.sleepTimer);
+      this.sleepTimer = null;
+    }
     if (this.ctx) this.ctx.onstatechange = null;
     const ctx = this.ctx;
     this.ctx = null;
     this.masterGain = null;
     this.musicGain = null;
     this.musicDuck = null;
+    this.musicMotifGain = null;
+    this.musicReverbGate = null;
     this.sfxGain = null;
+    this.sfxReverbGate = null;
     this.ambientGain = null;
+    this.reverbHP = null;
     this.reverbNode = null;
     this.reverbGain = null;
+    if (this.activeSceneBus) {
+      this.disconnectSceneBus(this.activeSceneBus);
+      this.activeSceneBus = null;
+    }
+    for (const entry of this.fadingSceneBuses) this.disconnectSceneBus(entry);
+    this.fadingSceneBuses = [];
+    this.laneBanks.clear();
+    this.musicLanes = null;
     this.whiteBuf = null;
     this.pinkBuf = null;
     this.brownBuf = null;
+    this.pluckBuffers.clear();
+    this.waves.clear();
+    this.recentHits.clear();
     if (ctx && ctx.state !== "closed") {
       try {
         void ctx.close().catch(() => {});
@@ -273,6 +414,38 @@ export class SoundCore {
         // Ignore close errors.
       }
     }
+  }
+
+  private buildLaneBank(ctx: AudioContext, dryDest: AudioNode, wetDest: AudioNode): StereoLane[] {
+    const hasPanner = typeof ctx.createStereoPanner === "function";
+    const hasDelay = typeof ctx.createDelay === "function";
+    return LANE_PANS.map((pan, idx) => {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      let dryOut: AudioNode = dry;
+      const delaySec = LANE_DELAYS[idx];
+      if (delaySec > 0 && hasDelay) {
+        const d = ctx.createDelay(0.02);
+        d.delayTime.value = delaySec;
+        dryOut.connect(d);
+        dryOut = d;
+      }
+      if (Math.abs(pan) > 0.01 && hasPanner) {
+        const dp = ctx.createStereoPanner();
+        dp.pan.value = pan;
+        dryOut.connect(dp);
+        dryOut = dp;
+
+        const wp = ctx.createStereoPanner();
+        wp.pan.value = pan * 0.7;
+        wet.connect(wp);
+        wp.connect(wetDest);
+      } else {
+        wet.connect(wetDest);
+      }
+      dryOut.connect(dryDest);
+      return { dry, wet };
+    });
   }
 
   private buildGraph(ctx: AudioContext) {
@@ -288,25 +461,43 @@ export class SoundCore {
     comp.connect(master);
     master.connect(ctx.destination);
 
-    // Lush algorithmic room/hall reverb shared by music and musical SFX.
+    // Highpassed stereo hall reverb so low-end fundamentals never muddy the tail.
+    const reverbHP = ctx.createBiquadFilter();
+    reverbHP.type = "highpass";
+    reverbHP.frequency.value = 240;
+    reverbHP.Q.value = 0.7;
+
     const reverb = ctx.createConvolver();
-    reverb.buffer = this.buildImpulse(ctx, 2.0, 2.8);
+    reverb.buffer = this.buildImpulse(ctx, 2.2, 2.75);
     const reverbLP = ctx.createBiquadFilter();
     reverbLP.type = "lowpass";
-    reverbLP.frequency.value = 3400;
+    reverbLP.frequency.value = 3300;
     const reverbGain = ctx.createGain();
     reverbGain.gain.value = this.reverbWet;
+    reverbHP.connect(reverb);
     reverb.connect(reverbLP);
     reverbLP.connect(reverbGain);
     reverbGain.connect(comp);
 
+    const musicReverbGate = ctx.createGain();
+    musicReverbGate.gain.value = this.active && this.musicOn ? 1 : 0;
+    musicReverbGate.connect(reverbHP);
+
+    const sfxReverbGate = ctx.createGain();
+    sfxReverbGate.gain.value = this.active && this.soundOn ? 1 : 0;
+    sfxReverbGate.connect(reverbHP);
+
     const musicGain = ctx.createGain();
-    musicGain.gain.value = this.active && this.musicOn ? 0.4 : 0;
+    musicGain.gain.value = this.active && this.musicOn ? 0.42 : 0;
     musicGain.connect(comp);
 
     const musicDuck = ctx.createGain();
     musicDuck.gain.value = 1;
     musicDuck.connect(musicGain);
+
+    const musicMotifGain = ctx.createGain();
+    musicMotifGain.gain.value = 1;
+    musicMotifGain.connect(musicGain);
 
     const sfxGain = ctx.createGain();
     sfxGain.gain.value = this.active && this.soundOn ? 0.72 : 0;
@@ -316,11 +507,22 @@ export class SoundCore {
     ambientGain.gain.value = 0.42;
     ambientGain.connect(sfxGain);
 
+    this.laneBanks.clear();
+    this.activeSceneBus = null;
+    this.fadingSceneBuses = [];
+    this.musicLanes = this.buildLaneBank(ctx, musicDuck, musicReverbGate);
+    this.laneBanks.set(sfxGain, this.buildLaneBank(ctx, sfxGain, sfxReverbGate));
+    this.laneBanks.set(musicMotifGain, this.buildLaneBank(ctx, musicMotifGain, musicReverbGate));
+
     this.masterGain = master;
     this.musicGain = musicGain;
     this.musicDuck = musicDuck;
+    this.musicMotifGain = musicMotifGain;
+    this.musicReverbGate = musicReverbGate;
     this.sfxGain = sfxGain;
+    this.sfxReverbGate = sfxReverbGate;
     this.ambientGain = ambientGain;
+    this.reverbHP = reverbHP;
     this.reverbNode = reverb;
     this.reverbGain = reverbGain;
   }
@@ -337,27 +539,30 @@ export class SoundCore {
         this.suspend(ctx);
       }, seconds * 1000 + 40);
     }
-    // The reverb has its own send, outside the two dry gains.
+    const musicLive = this.active && this.musicOn;
+    const sfxLive = this.active && this.soundOn;
     if (this.masterGain) rampParam(this.masterGain.gain, this.wanted ? 0.78 : 0, now, seconds);
-    if (this.musicGain) rampParam(this.musicGain.gain, this.active && this.musicOn ? 0.4 : 0, now, seconds);
-    if (this.sfxGain) rampParam(this.sfxGain.gain, this.active && this.soundOn ? 0.72 : 0, now, seconds);
+    if (this.musicGain) rampParam(this.musicGain.gain, musicLive ? 0.42 : 0, now, seconds);
+    if (this.musicReverbGate) rampParam(this.musicReverbGate.gain, musicLive ? 1 : 0, now, seconds);
+    if (this.sfxGain) rampParam(this.sfxGain.gain, sfxLive ? 0.72 : 0, now, seconds);
+    if (this.sfxReverbGate) rampParam(this.sfxReverbGate.gain, sfxLive ? 1 : 0, now, seconds);
   }
 
   private buildImpulse(ctx: AudioContext, seconds: number, decay: number): AudioBuffer {
     const rate = ctx.sampleRate;
     const len = Math.max(1, Math.floor(rate * seconds));
     const buf = ctx.createBuffer(2, len, rate);
-    const rng = makeNoiseRng(0x5a17d9);
     for (let ch = 0; ch < 2; ch++) {
       const data = buf.getChannelData(ch);
+      // Decorrelated left/right seeds give natural stereo hall width.
+      const rng = makeNoiseRng(ch === 0 ? 0x5a17d9 : 0x9c4e2b);
       let lp = 0;
       for (let i = 0; i < len; i++) {
         const t = i / len;
-        const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.018));
+        const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.02));
         const raw = rng();
-        // Smooth damping so tail stays warm and silky.
-        lp = lp * 0.58 + raw * 0.42;
-        data[i] = lp * env * 0.45;
+        lp = lp * 0.6 + raw * 0.4;
+        data[i] = lp * env * 0.44;
       }
     }
     return buf;
@@ -394,10 +599,129 @@ export class SoundCore {
     return buf;
   }
 
-  /** Route a voice cleanly to a target node with optional stereo pan and reverb send. */
+  /** Lazily pre-bake a Karplus-Strong plucked string AudioBuffer for a family + octave anchor. */
+  private getPluckBuffer(ctx: AudioContext, family: PluckFamily, freq: number): { buf: AudioBuffer; baseFreq: number } {
+    const cfg = PLUCK_CONFIG[family];
+    const s01 = Math.sqrt(cfg.anchors[0] * cfg.anchors[1]);
+    const s12 = Math.sqrt(cfg.anchors[1] * cfg.anchors[2]);
+    const anchorIdx = freq < s01 ? 0 : freq < s12 ? 1 : 2;
+    const baseFreq = cfg.anchors[anchorIdx];
+    const key = `${family}:${anchorIdx}`;
+    const cached = this.pluckBuffers.get(key);
+    if (cached) return cached;
+
+    const sr = ctx.sampleRate;
+    const len = Math.max(256, Math.floor(sr * cfg.dur));
+    const buf = ctx.createBuffer(1, len, sr);
+    const out = buf.getChannelData(0);
+
+    // Subtract the two-point loop damping filter's (1 - blend) sample phase delay so tuning stays accurate.
+    const period = sr / baseFreq - (1 - cfg.blend);
+    const delayInt = Math.max(8, Math.floor(period));
+    const frac = Math.max(0, period - delayInt);
+    const ring = new Float32Array(delayInt + 2);
+    const rng = makeNoiseRng(cfg.seed ^ (anchorIdx * 0x9e3779b1));
+
+    // Bandlimited comb-filtered pluck excitation.
+    let lp = 0;
+    const rawEx = new Float32Array(delayInt);
+    for (let i = 0; i < delayInt; i++) {
+      lp = lp * 0.45 + rng() * 0.55;
+      rawEx[i] = lp;
+    }
+    const pickDelay = Math.max(1, Math.floor(delayInt * cfg.pickPos));
+    let mean = 0;
+    for (let i = 0; i < delayInt; i++) {
+      const comb = rawEx[i] - rawEx[(i - pickDelay + delayInt) % delayInt] * 0.65;
+      ring[i] = comb;
+      mean += comb;
+    }
+    mean /= delayInt;
+    let peak = 0.001;
+    for (let i = 0; i < delayInt; i++) {
+      ring[i] -= mean;
+      const a = Math.abs(ring[i]);
+      if (a > peak) peak = a;
+    }
+    const norm = 0.88 / peak;
+    for (let i = 0; i < delayInt; i++) ring[i] *= norm;
+
+    const ringLen = delayInt + 2;
+    let write = delayInt % ringLen;
+    let dcPrevX = 0;
+    let dcPrevY = 0;
+    const fadeIn = Math.max(1, Math.floor(sr * 0.002));
+    const fadeOut = Math.max(1, Math.floor(sr * 0.035));
+
+    for (let i = 0; i < len; i++) {
+      const r0 = (write - delayInt + ringLen) % ringLen;
+      const r1 = (r0 - 1 + ringLen) % ringLen;
+      const r2 = (r1 - 1 + ringLen) % ringLen;
+      // Fractional-delay linear interpolation keeps pitch accurate within < 1 cent.
+      const s0 = ring[r0] * (1 - frac) + ring[r1] * frac;
+      const s1 = ring[r1] * (1 - frac) + ring[r2] * frac;
+      const next = cfg.damp * (cfg.blend * s0 + (1 - cfg.blend) * s1);
+      ring[write] = next;
+      write = (write + 1) % ringLen;
+
+      // Gentle DC blocker.
+      const y = next - dcPrevX + 0.995 * dcPrevY;
+      dcPrevX = next;
+      dcPrevY = y;
+
+      let env = 1;
+      if (i < fadeIn) env = i / fadeIn;
+      else if (i > len - fadeOut) env = (len - i) / fadeOut;
+      out[i] = clamp(y * env, -1, 1);
+    }
+
+    const entry = { buf, baseFreq };
+    this.pluckBuffers.set(key, entry);
+    return entry;
+  }
+
+  /** Lazily build and cache a native C++ PeriodicWave for richer acoustic timbre. */
+  private getWave(ctx: AudioContext, kind: WaveKind): PeriodicWave | null {
+    const cached = this.waves.get(kind);
+    if (cached) return cached;
+    if (typeof ctx.createPeriodicWave !== "function") return null;
+    const h = WAVE_HARMONICS[kind];
+    const real = new Float32Array(h.length);
+    const imag = new Float32Array(h.length);
+    for (let i = 0; i < h.length; i++) imag[i] = h[i];
+    try {
+      const wave = ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+      this.waves.set(kind, wave);
+      return wave;
+    } catch {
+      return null;
+    }
+  }
+
+  private applyWave(osc: OscillatorNode, ctx: AudioContext, kind: WaveKind, fallback: OscillatorType = "triangle") {
+    const wave = this.getWave(ctx, kind);
+    if (wave) osc.setPeriodicWave(wave);
+    else osc.type = fallback;
+  }
+
+  /** Route a voice through its target's shared 5-lane stereo panner/delay bus and reverb send. */
   route(source: AudioNode, target: AudioNode, pan = 0, sendReverb = 0.25) {
     const ctx = this.ctx;
     if (!ctx) return;
+    const bank = this.laneBanks.get(target);
+    if (bank) {
+      const idx = clamp(Math.round((pan / 0.55 + 1) * 2), 0, bank.length - 1);
+      const lane = bank[idx];
+      source.connect(lane.dry);
+      if (sendReverb > 0.01) {
+        const send = ctx.createGain();
+        send.gain.value = clamp(sendReverb, 0, 1);
+        source.connect(send);
+        send.connect(lane.wet);
+      }
+      return;
+    }
+
     let out: AudioNode = source;
     if (Math.abs(pan) > 0.01 && typeof ctx.createStereoPanner === "function") {
       const p = ctx.createStereoPanner();
@@ -406,11 +730,12 @@ export class SoundCore {
       out = p;
     }
     out.connect(target);
-    if (sendReverb > 0.01 && this.reverbNode) {
+    const rev = this.reverbInput;
+    if (sendReverb > 0.01 && rev) {
       const send = ctx.createGain();
       send.gain.value = clamp(sendReverb, 0, 1);
       out.connect(send);
-      send.connect(this.reverbNode);
+      send.connect(rev);
     }
   }
 
@@ -435,23 +760,29 @@ export class SoundCore {
       case "piano":
         this.voicePiano(ctx, freq, t0, dur, v, pan, target, warmth);
         break;
+      case "feltPiano":
+        this.voiceFeltPiano(ctx, freq, t0, dur, v, pan, target, warmth);
+        break;
       case "rhodes":
         this.voiceRhodes(ctx, freq, t0, dur, v, pan, target, warmth);
         break;
+      case "nylonGuitar":
+        this.voiceKarplus(ctx, "nylon", freq, t0, dur, v, pan, target, warmth, 0, 4.4, 0.36);
+        break;
       case "koto":
-        this.voicePluck(ctx, freq, t0, dur, v, pan, target, 1.0, warmth, 0.015);
+        this.voiceKarplus(ctx, "koto", freq, t0, dur, v, pan, target, warmth, 0.015, 5.4, 0.34);
         break;
       case "shamisen":
-        this.voicePluck(ctx, freq, t0, dur * 0.72, v, pan, target, 1.4, warmth, 0.024);
+        this.voiceKarplus(ctx, "shamisen", freq, t0, dur * 0.72, v, pan, target, warmth, 0.024, 6.2, 0.28);
         break;
       case "oud":
-        this.voiceOud(ctx, freq, t0, dur, v, pan, target, warmth);
+        this.voiceKarplus(ctx, "oud", freq, t0, dur, v, pan, target, warmth, 0.008, 4.2, 0.38);
         break;
       case "harp":
-        this.voiceHarp(ctx, freq, t0, dur, v, pan, target, warmth);
+        this.voiceKarplus(ctx, "harp", freq, t0, Math.max(0.75, dur + 0.3), v, pan, target, warmth, 0, 5.2, 0.48);
         break;
       case "kalimba":
-        this.voiceKalimba(ctx, freq, t0, dur, v, pan, target);
+        this.voiceKarplus(ctx, "kalimba", freq, t0, Math.min(1.1, dur + 0.25), v, pan, target, warmth, 0, 4.6, 0.32);
         break;
       case "marimba":
         this.voiceMarimba(ctx, freq, t0, dur, v, pan, target);
@@ -464,6 +795,9 @@ export class SoundCore {
         break;
       case "bells":
         this.voiceBell(ctx, freq, t0, dur, v, pan, target, warmth);
+        break;
+      case "moonBell":
+        this.voiceMoonBell(ctx, freq, t0, dur, v, pan, target, warmth);
         break;
       case "shakuhachi":
         this.voiceWind(ctx, freq, t0, dur, v, pan, target, true, warmth);
@@ -483,61 +817,151 @@ export class SoundCore {
     }
   }
 
+  private voiceKarplus(
+    ctx: AudioContext,
+    family: PluckFamily,
+    freq: number,
+    t0: number,
+    dur: number,
+    vel: number,
+    pan: number,
+    target: AudioNode,
+    warmth: number,
+    bend: number,
+    brightMul: number,
+    reverbSend: number,
+  ) {
+    const { buf, baseFreq } = this.getPluckBuffer(ctx, family, freq);
+    const rate = clamp(freq / baseFreq, 0.25, 4.0);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    if (bend > 0.001) {
+      src.playbackRate.setValueAtTime(rate * (1 + bend), t0);
+      src.playbackRate.exponentialRampToValueAtTime(rate, t0 + 0.038);
+    } else {
+      src.playbackRate.setValueAtTime(rate, t0);
+    }
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(clamp(freq * brightMul * warmth, 320, 7400), t0);
+    lp.frequency.exponentialRampToValueAtTime(clamp(freq * 1.65 * warmth, 260, 4200), t0 + Math.min(dur + 0.3, 1.1));
+    lp.Q.value = family === "oud" ? 1.4 : family === "shamisen" ? 1.2 : 0.7;
+
+    const out = ctx.createGain();
+    const maxBufDur = buf.duration / rate;
+    const end = t0 + Math.min(maxBufDur - 0.02, Math.max(0.32, dur + 0.52));
+    const peak = vel * (family === "harp" ? 0.36 : family === "kalimba" ? 0.38 : 0.35);
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.linearRampToValueAtTime(peak, t0 + 0.005);
+    out.gain.exponentialRampToValueAtTime(0.0001, Math.max(t0 + 0.08, end));
+
+    src.connect(lp);
+    lp.connect(out);
+    this.route(out, target, pan, reverbSend);
+
+    src.start(t0);
+    src.stop(Math.max(t0 + 0.1, end + 0.03));
+  }
+
   private voicePiano(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode, warmth: number) {
     const out = ctx.createGain();
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.setValueAtTime(Math.min(7200, freq * (4.5 * warmth)), t0);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(320, freq * (1.7 * warmth)), t0 + Math.min(dur, 1.4));
+    lp.frequency.setValueAtTime(clamp(freq * 5.2 * warmth, 480, 7200), t0);
+    lp.frequency.exponentialRampToValueAtTime(clamp(freq * 1.85 * warmth, 320, 3800), t0 + Math.min(dur, 1.35));
     lp.Q.value = 0.7;
 
     const o1 = ctx.createOscillator();
-    o1.type = "triangle";
+    this.applyWave(o1, ctx, "uprightPiano", "triangle");
     o1.frequency.setValueAtTime(freq, t0);
-    const o2 = ctx.createOscillator();
-    o2.type = "sine";
-    o2.frequency.setValueAtTime(freq * 2, t0);
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.26, t0);
-    g2.gain.exponentialRampToValueAtTime(0.02, t0 + Math.max(0.2, dur * 0.6));
 
-    const o3 = ctx.createOscillator();
-    o3.type = "sine";
-    o3.frequency.setValueAtTime(freq * 3, t0);
-    const g3 = ctx.createGain();
-    g3.gain.setValueAtTime(0.08, t0);
-    g3.gain.exponentialRampToValueAtTime(0.004, t0 + Math.max(0.12, dur * 0.35));
+    const o2 = ctx.createOscillator();
+    this.applyWave(o2, ctx, "uprightPiano", "sine");
+    o2.frequency.setValueAtTime(freq * 1.0009, t0);
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.42;
 
     o1.connect(lp);
     o2.connect(g2);
     g2.connect(lp);
-    o3.connect(g3);
-    g3.connect(lp);
     lp.connect(out);
 
-    const end = t0 + dur + 0.65;
+    const end = t0 + dur + 0.68;
     out.gain.setValueAtTime(0.0001, t0);
-    out.gain.linearRampToValueAtTime(vel * 0.34, t0 + 0.012);
-    out.gain.exponentialRampToValueAtTime(vel * 0.14, t0 + Math.min(0.4, dur * 0.45));
+    out.gain.linearRampToValueAtTime(vel * 0.33, t0 + 0.01);
+    out.gain.exponentialRampToValueAtTime(vel * 0.14, t0 + Math.min(0.42, dur * 0.45));
     out.gain.exponentialRampToValueAtTime(0.0001, end);
 
     this.route(out, target, pan, 0.36);
     o1.start(t0);
     o2.start(t0);
-    o3.start(t0);
     o1.stop(end + 0.04);
     o2.stop(end + 0.04);
-    o3.stop(end + 0.04);
+  }
+
+  private voiceFeltPiano(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode, warmth: number) {
+    const out = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(clamp(freq * 3.1 * warmth, 320, 3400), t0);
+    lp.frequency.exponentialRampToValueAtTime(clamp(freq * 1.35 * warmth, 240, 1800), t0 + Math.min(dur, 1.5));
+    lp.Q.value = 0.55;
+
+    const o1 = ctx.createOscillator();
+    this.applyWave(o1, ctx, "feltPiano", "sine");
+    o1.frequency.setValueAtTime(freq, t0);
+
+    const o2 = ctx.createOscillator();
+    o2.type = "sine";
+    o2.frequency.setValueAtTime(freq * 0.9992, t0);
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.28;
+
+    o1.connect(lp);
+    o2.connect(g2);
+    g2.connect(lp);
+    lp.connect(out);
+
+    // Subtle soft felt-hammer thump on attack.
+    if (this.pinkNoise) {
+      const thump = ctx.createBufferSource();
+      thump.buffer = this.pinkNoise;
+      const tlp = ctx.createBiquadFilter();
+      tlp.type = "lowpass";
+      tlp.frequency.value = 480;
+      const tg = ctx.createGain();
+      tg.gain.setValueAtTime(0.0001, t0);
+      tg.gain.linearRampToValueAtTime(vel * 0.045, t0 + 0.006);
+      tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.032);
+      thump.connect(tlp);
+      tlp.connect(tg);
+      tg.connect(out);
+      thump.start(t0);
+      thump.stop(t0 + 0.045);
+    }
+
+    const end = t0 + dur + 0.85;
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.linearRampToValueAtTime(vel * 0.36, t0 + 0.02);
+    out.gain.exponentialRampToValueAtTime(vel * 0.16, t0 + Math.min(0.5, dur * 0.5));
+    out.gain.exponentialRampToValueAtTime(0.0001, end);
+
+    this.route(out, target, pan, 0.42);
+    o1.start(t0);
+    o2.start(t0);
+    o1.stop(end + 0.04);
+    o2.stop(end + 0.04);
   }
 
   private voiceRhodes(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode, warmth: number) {
     const out = ctx.createGain();
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.setValueAtTime(Math.min(4400, freq * 4 * warmth), t0);
+    lp.frequency.setValueAtTime(clamp(freq * 3.8 * warmth, 360, 4200), t0);
 
     const o1 = ctx.createOscillator();
-    o1.type = "sine";
+    this.applyWave(o1, ctx, "rhodes", "sine");
     o1.frequency.setValueAtTime(freq, t0);
 
     // Signature soft Rhodes bell tine.
@@ -545,31 +969,23 @@ export class SoundCore {
     tine.type = "sine";
     tine.frequency.setValueAtTime(freq * 4, t0);
     const tineG = ctx.createGain();
-    tineG.gain.setValueAtTime(vel * 0.12, t0);
+    tineG.gain.setValueAtTime(vel * 0.11, t0);
     tineG.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.16);
-
-    const body = ctx.createOscillator();
-    body.type = "triangle";
-    body.frequency.setValueAtTime(freq * 2, t0);
-    const bodyG = ctx.createGain();
-    bodyG.gain.setValueAtTime(0.11, t0);
 
     // Subtle warm tremolo.
     const lfo = ctx.createOscillator();
-    lfo.frequency.value = 3.8;
+    lfo.frequency.value = 3.6;
     const lfoG = ctx.createGain();
-    lfoG.gain.value = 0.04;
+    lfoG.gain.value = 0.036;
     lfo.connect(lfoG);
     lfoG.connect(out.gain);
 
     o1.connect(lp);
     tine.connect(tineG);
     tineG.connect(lp);
-    body.connect(bodyG);
-    bodyG.connect(lp);
     lp.connect(out);
 
-    const end = t0 + dur + 0.7;
+    const end = t0 + dur + 0.72;
     out.gain.setValueAtTime(0.0001, t0);
     out.gain.linearRampToValueAtTime(vel * 0.34, t0 + 0.015);
     out.gain.exponentialRampToValueAtTime(vel * 0.18, t0 + dur * 0.7);
@@ -578,160 +994,10 @@ export class SoundCore {
     this.route(out, target, pan, 0.34);
     o1.start(t0);
     tine.start(t0);
-    body.start(t0);
     lfo.start(t0);
     o1.stop(end + 0.05);
     tine.stop(t0 + 0.2);
-    body.stop(end + 0.05);
     lfo.stop(end + 0.05);
-  }
-
-  private voicePluck(
-    ctx: AudioContext,
-    freq: number,
-    t0: number,
-    dur: number,
-    vel: number,
-    pan: number,
-    target: AudioNode,
-    bright: number,
-    warmth: number,
-    bend: number,
-  ) {
-    const out = ctx.createGain();
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(Math.min(7600, freq * 5.2 * bright * warmth), t0);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(260, freq * 1.45), t0 + Math.min(dur, 0.75));
-    lp.Q.value = 1.4;
-
-    const o1 = ctx.createOscillator();
-    o1.type = "sawtooth";
-    o1.frequency.setValueAtTime(freq * (1 + bend), t0);
-    o1.frequency.exponentialRampToValueAtTime(freq, t0 + 0.035);
-
-    const o2 = ctx.createOscillator();
-    o2.type = "triangle";
-    o2.frequency.setValueAtTime(freq, t0);
-
-    const g1 = ctx.createGain();
-    g1.gain.value = 0.42;
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.65;
-
-    o1.connect(g1);
-    g1.connect(lp);
-    o2.connect(g2);
-    g2.connect(lp);
-    lp.connect(out);
-
-    const end = t0 + Math.max(0.35, dur + 0.45);
-    out.gain.setValueAtTime(0.0001, t0);
-    out.gain.linearRampToValueAtTime(vel * 0.34, t0 + 0.007);
-    out.gain.exponentialRampToValueAtTime(0.0001, end);
-
-    this.route(out, target, pan, 0.32);
-    o1.start(t0);
-    o2.start(t0);
-    o1.stop(end + 0.04);
-    o2.stop(end + 0.04);
-  }
-
-  private voiceOud(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode, warmth: number) {
-    // Double-course woody string with warm resonance.
-    const out = ctx.createGain();
-    const bp = ctx.createBiquadFilter();
-    bp.type = "lowpass";
-    bp.frequency.setValueAtTime(Math.min(5400, freq * 4.4 * warmth), t0);
-    bp.frequency.exponentialRampToValueAtTime(Math.max(260, freq * 1.3), t0 + 0.6);
-    bp.Q.value = 1.8;
-
-    const o1 = ctx.createOscillator();
-    o1.type = "triangle";
-    o1.frequency.setValueAtTime(freq * 1.002, t0);
-    const o2 = ctx.createOscillator();
-    o2.type = "sawtooth";
-    o2.frequency.setValueAtTime(freq * 0.998, t0);
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.32;
-
-    o1.connect(bp);
-    o2.connect(g2);
-    g2.connect(bp);
-    bp.connect(out);
-
-    const end = t0 + Math.max(0.45, dur + 0.45);
-    out.gain.setValueAtTime(0.0001, t0);
-    out.gain.linearRampToValueAtTime(vel * 0.35, t0 + 0.008);
-    out.gain.exponentialRampToValueAtTime(0.0001, end);
-
-    this.route(out, target, pan, 0.36);
-    o1.start(t0);
-    o2.start(t0);
-    o1.stop(end + 0.04);
-    o2.stop(end + 0.04);
-  }
-
-  private voiceHarp(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode, warmth: number) {
-    const out = ctx.createGain();
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(Math.min(6800, freq * 5 * warmth), t0);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(360, freq * 1.5), t0 + 1.1);
-
-    const o1 = ctx.createOscillator();
-    o1.type = "sine";
-    o1.frequency.setValueAtTime(freq, t0);
-    const o2 = ctx.createOscillator();
-    o2.type = "triangle";
-    o2.frequency.setValueAtTime(freq * 2, t0);
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.24, t0);
-    g2.gain.exponentialRampToValueAtTime(0.01, t0 + 0.5);
-
-    o1.connect(lp);
-    o2.connect(g2);
-    g2.connect(lp);
-    lp.connect(out);
-
-    const end = t0 + Math.max(0.8, dur + 0.85);
-    out.gain.setValueAtTime(0.0001, t0);
-    out.gain.linearRampToValueAtTime(vel * 0.32, t0 + 0.008);
-    out.gain.exponentialRampToValueAtTime(0.0001, end);
-
-    this.route(out, target, pan, 0.48);
-    o1.start(t0);
-    o2.start(t0);
-    o1.stop(end + 0.05);
-    o2.stop(end + 0.05);
-  }
-
-  private voiceKalimba(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode) {
-    const out = ctx.createGain();
-    const o1 = ctx.createOscillator();
-    o1.type = "sine";
-    o1.frequency.setValueAtTime(freq, t0);
-    const o2 = ctx.createOscillator();
-    o2.type = "sine";
-    o2.frequency.setValueAtTime(freq * 2.92, t0);
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.18, t0);
-    g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
-
-    o1.connect(out);
-    o2.connect(g2);
-    g2.connect(out);
-
-    const end = t0 + Math.max(0.4, Math.min(1.1, dur + 0.4));
-    out.gain.setValueAtTime(0.0001, t0);
-    out.gain.linearRampToValueAtTime(vel * 0.36, t0 + 0.005);
-    out.gain.exponentialRampToValueAtTime(0.0001, end);
-
-    this.route(out, target, pan, 0.3);
-    o1.start(t0);
-    o2.start(t0);
-    o1.stop(end + 0.04);
-    o2.stop(t0 + 0.12);
   }
 
   private voiceMarimba(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode) {
@@ -857,6 +1123,34 @@ export class SoundCore {
     this.route(out, target, pan, 0.56);
   }
 
+  private voiceMoonBell(ctx: AudioContext, freq: number, t0: number, dur: number, vel: number, pan: number, target: AudioNode, warmth: number) {
+    const out = ctx.createGain();
+    const partials: [number, number, number][] = [
+      [1, 0.52, 1.0],
+      [2.002, 0.22 * warmth, 0.72],
+      [2.756, 0.11 * warmth, 0.42],
+      [4.01, 0.05 * warmth, 0.24],
+    ];
+    const totalDur = Math.max(1.15, dur + 1.25);
+    for (const [ratio, amp, decayMul] of partials) {
+      const f = freq * ratio;
+      if (f > 10500) continue;
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.setValueAtTime(f, t0);
+      const g = ctx.createGain();
+      const end = t0 + totalDur * decayMul;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vel * amp * 0.38, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, end);
+      o.connect(g);
+      g.connect(out);
+      o.start(t0);
+      o.stop(end + 0.04);
+    }
+    this.route(out, target, pan, 0.6);
+  }
+
   private voiceWind(
     ctx: AudioContext,
     freq: number,
@@ -871,31 +1165,23 @@ export class SoundCore {
     const out = ctx.createGain();
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.setValueAtTime(Math.min(4800, freq * (breathy ? 3.2 : 3.8) * warmth), t0);
+    lp.frequency.setValueAtTime(clamp(freq * (breathy ? 3.1 : 3.6) * warmth, 380, 4600), t0);
 
     const o1 = ctx.createOscillator();
-    o1.type = "sine";
+    this.applyWave(o1, ctx, "flute", "sine");
     o1.frequency.setValueAtTime(breathy ? freq * 0.985 : freq, t0);
     if (breathy) o1.frequency.exponentialRampToValueAtTime(freq, t0 + 0.08);
 
-    const o2 = ctx.createOscillator();
-    o2.type = "triangle";
-    o2.frequency.setValueAtTime(freq * 2, t0);
-    const g2 = ctx.createGain();
-    g2.gain.value = breathy ? 0.12 : 0.16;
-
     // Gentle delayed vibrato.
     const vib = ctx.createOscillator();
-    vib.frequency.value = breathy ? 4.4 : 5.2;
+    vib.frequency.value = breathy ? 4.4 : 5.1;
     const vibG = ctx.createGain();
     vibG.gain.setValueAtTime(0, t0);
-    vibG.gain.linearRampToValueAtTime(freq * 0.009, t0 + Math.min(0.45, dur * 0.5));
+    vibG.gain.linearRampToValueAtTime(freq * 0.0085, t0 + Math.min(0.45, dur * 0.5));
     vib.connect(vibG);
     vibG.connect(o1.frequency);
 
     o1.connect(lp);
-    o2.connect(g2);
-    g2.connect(lp);
 
     // Airy breath chiff.
     if (this.pinkNoise) {
@@ -908,7 +1194,7 @@ export class SoundCore {
       bp.Q.value = breathy ? 3.2 : 5.0;
       const ng = ctx.createGain();
       ng.gain.setValueAtTime(0.0001, t0);
-      ng.gain.linearRampToValueAtTime(vel * (breathy ? 0.075 : 0.032), t0 + 0.05);
+      ng.gain.linearRampToValueAtTime(vel * (breathy ? 0.07 : 0.032), t0 + 0.05);
       ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.18);
       noise.connect(bp);
       bp.connect(ng);
@@ -927,10 +1213,8 @@ export class SoundCore {
 
     this.route(out, target, pan, 0.45);
     o1.start(t0);
-    o2.start(t0);
     vib.start(t0);
     o1.stop(end + 0.04);
-    o2.stop(end + 0.04);
     vib.stop(end + 0.04);
   }
 
@@ -976,20 +1260,20 @@ export class SoundCore {
     const out = ctx.createGain();
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.setValueAtTime(Math.min(3400, freq * 3.5 * warmth), t0);
-    lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(clamp(freq * 3.3 * warmth, 380, 3200), t0);
+    lp.Q.value = 1.0;
 
     const o1 = ctx.createOscillator();
-    o1.type = "sawtooth";
-    o1.frequency.setValueAtTime(freq * 0.997, t0);
+    this.applyWave(o1, ctx, "accordion", "triangle");
+    o1.frequency.setValueAtTime(freq * 0.9975, t0);
     const o2 = ctx.createOscillator();
-    o2.type = "triangle";
-    o2.frequency.setValueAtTime(freq * 1.003, t0);
+    this.applyWave(o2, ctx, "accordion", "triangle");
+    o2.frequency.setValueAtTime(freq * 1.0025, t0);
 
     const g1 = ctx.createGain();
-    g1.gain.value = 0.32;
+    g1.gain.value = 0.5;
     const g2 = ctx.createGain();
-    g2.gain.value = 0.55;
+    g2.gain.value = 0.5;
 
     o1.connect(g1);
     g1.connect(lp);
@@ -1045,28 +1329,32 @@ export class SoundCore {
     const out = ctx.createGain();
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    const cutoff = style === "glass" ? 2400 : style === "airy" ? 1900 : style === "strings" ? 1550 : style === "deep" ? 760 : 1200;
+    const cutoff = style === "glass" ? 2400 : style === "airy" ? 1900 : style === "strings" ? 1480 : style === "deep" ? 760 : 1200;
     lp.frequency.setValueAtTime(cutoff * warmth, t0);
-    lp.Q.value = style === "airy" ? 1.1 : 0.6;
+    lp.Q.value = style === "airy" ? 1.0 : 0.6;
     lp.connect(out);
 
     const att = Math.min(dur * 0.42, 1.3);
     const rel = Math.min(dur * 0.45, 1.6);
     const end = t0 + dur + rel;
-    const peak = (vel * 0.16) / Math.sqrt(freqs.length);
+    const peak = (vel * 0.15) / Math.sqrt(freqs.length);
 
     out.gain.setValueAtTime(0.0001, t0);
     out.gain.linearRampToValueAtTime(peak, t0 + att);
     out.gain.setValueAtTime(peak * 0.92, t0 + Math.max(att + 0.05, dur));
     out.gain.exponentialRampToValueAtTime(0.0001, end);
 
-    this.route(out, target, 0, style === "glass" || style === "airy" ? 0.56 : 0.4);
+    this.route(out, target, 0, style === "glass" || style === "airy" ? 0.54 : 0.38);
 
     for (let i = 0; i < freqs.length; i++) {
       const f = freqs[i];
       if (f < 40 || f > 4200) continue;
       const o = ctx.createOscillator();
-      o.type = style === "strings" ? "sawtooth" : style === "glass" || style === "deep" ? "sine" : "triangle";
+      if (style === "strings") {
+        this.applyWave(o, ctx, "strings", "triangle");
+      } else {
+        o.type = style === "glass" || style === "deep" ? "sine" : "triangle";
+      }
       o.frequency.setValueAtTime(f * (1 + (i % 2 === 0 ? -0.0022 : 0.0022)), t0);
       o.connect(lp);
       o.start(t0);
@@ -1169,7 +1457,7 @@ export class SoundCore {
           kg.gain.linearRampToValueAtTime(v * 0.3, t0 + 0.005);
           kg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
           k.connect(kg);
-          kg.connect(target);
+          this.route(kg, target, 0, 0);
           k.start(t0);
           k.stop(t0 + 0.18);
         }

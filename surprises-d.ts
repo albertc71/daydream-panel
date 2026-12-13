@@ -248,7 +248,7 @@ const cloudSheep: Surprise = {
           endAge = 0;
           st.storyLine("One sheep kicks a sock into the air.");
           st.burst(flockX, baseY - 10 * u, 6, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.12 });
-          st.sfx("sparkle", flockX);
+          st.sfx("sheep-sock", flockX);
         }
         return true;
       },
@@ -321,7 +321,7 @@ const tideBoat: Surprise = {
           st.storyLine("The reply sails back.");
           const [bx, by] = st.fromLayer("far", boatX, waterY - 8 * u);
           st.burst(bx, by, 6, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.96 });
-          st.sfx("sparkle", bx);
+          st.sfx("bottle-reply", bx);
         }
         return true;
       },
@@ -379,7 +379,7 @@ const glassBlooms: Surprise = {
           const basil = st.walkers.find((w) => !w.guest && !w.leaving && w.sp.id === "basil");
           st.storyLine(basil ? "One last flower blooms by Basil." : "One last flower blooms beside the pots.");
           st.burst(basil ? basil.x : s.W * 0.83, y - 6 * u, 7, { kind: "sparkle", layer: "ground", speed: 12 * u, hue: 0.14 });
-          st.sfx("sparkle", x);
+          st.sfx("glass-bloom", x);
         }
         return true;
       },
@@ -462,7 +462,7 @@ const bookFlock: Surprise = {
           endAge = 0;
           st.storyLine("One book drops a little love note.");
           st.burst(flockX, baseY, 6, { kind: "sparkle", layer: "front", speed: 12 * u, hue: 0.1 });
-          st.sfx("sparkle", flockX);
+          st.sfx("book-note", flockX);
         }
         return true;
       },
@@ -531,7 +531,7 @@ const pearParade: Surprise = {
           endAge = 0;
           st.storyLine("One more pear joins the procession.");
           st.burst(leadX - 44 * u, y - 8 * u, 6, { kind: "sparkle", layer: "ground", speed: 12 * u, hue: 0.22 });
-          st.sfx("sparkle", leadX - 22 * u);
+          st.sfx("pear-join", leadX - 22 * u);
         }
         return true;
       },
@@ -606,7 +606,7 @@ const moonFerry: Surprise = {
           st.storyLine("The smallest star hops ashore.");
           const [bx, by] = st.fromLayer("far", boatX + 10 * u, waterY - 8 * u);
           st.burst(bx, by, 7, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.14 });
-          st.sfx("sparkle", bx);
+          st.sfx("star-hop", bx);
         }
         return true;
       },
@@ -843,7 +843,13 @@ function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow"
       return {
         update(dt) {
           if (!fits(st.scene)) return false;
+          const prevAge = age;
           age += dt;
+          if (prevAge < 2.5 && age >= 2.5) {
+            const { figX, crumbX } = metrics();
+            const cue = id === "fig-crumb-umbrella" ? "visit-umbrella" : id === "fig-crumb-hat" ? "visit-petal-hat" : "visit-snow-pat";
+            st.sfx(cue, (figX + crumbX) * 0.5);
+          }
           return age < VISIT_DUR;
         },
         draw(ctx, layer) {
