@@ -6,82 +6,79 @@ import { type LifeSoundKind, SoundFxEngine, type VoiceMood } from "./sound-fx";
 import { SoundtrackEngine } from "./soundtrack";
 import type { Hour, Scene, SpotKind, Weather } from "./world";
 
+type SoundScene = Pick<Scene, "kind" | "hour" | "weather" | "seed" | "W" | "H" | "u" | "wind" | "climate" | "wx" | "water">;
+
 export class DaydreamAudio {
   readonly core: SoundCore;
   readonly soundtrack: SoundtrackEngine;
   readonly fx: SoundFxEngine;
 
-  private currentScene: Scene | null = null;
-  private initialized = false;
+  private currentScene: SoundScene | null = null;
+  private scored: SoundScene | null = null;
   private showering = false;
   private cloudRain = false;
   private gust = 0;
   private lastGustNorm = 0;
 
   constructor() {
-    this.core = new SoundCore();
+    this.core = new SoundCore(() => this.soundtrack.syncScheduler());
     this.soundtrack = new SoundtrackEngine(this.core);
     this.fx = new SoundFxEngine(this.core);
   }
 
-  /** Unlock/resume Web Audio on any user gesture and bring active layers online. */
   unlock() {
-    if (!this.core.isMusicOn && !this.core.isSoundOn) return;
-    if (this.initialized && this.core.isRunning) return;
-    const ctx = this.core.ensure();
-    if (!ctx) return;
-    this.fx.ambient.ensureStarted();
-    if (!this.initialized) {
-      this.initialized = true;
-      if (this.currentScene) {
-        this.soundtrack.setScene(this.currentScene);
-        this.fx.ambient.update(this.currentScene, this.showering, this.cloudRain, this.gust);
-      } else {
-        this.soundtrack.syncScheduler();
+    if (this.core.isRunning || !this.core.ensure()) return;
+    this.sync();
+  }
+
+  private sync() {
+    const scene = this.currentScene;
+    if (scene && this.core.isActive && this.core.context) {
+      if (this.core.isMusicOn && this.scored !== scene) {
+        this.soundtrack.setScene(scene);
+        this.scored = scene;
       }
-    } else {
-      this.soundtrack.syncScheduler();
+      if (this.core.isSoundOn) {
+        this.fx.ambient.ensureStarted();
+        this.fx.ambient.update(scene, this.showering, this.cloudRain, this.gust);
+      }
     }
+    this.soundtrack.syncScheduler();
   }
 
   setActive(active: boolean) {
     this.core.setActive(active);
-    this.soundtrack.syncScheduler();
+    if (active) this.core.ensure();
+    this.sync();
   }
 
   setMusic(on: boolean) {
+    if (on === this.core.isMusicOn) return;
     this.core.setMusic(on);
-    if (on) {
-      this.core.ensure();
-      this.fx.ambient.ensureStarted();
-      if (this.currentScene) this.soundtrack.setScene(this.currentScene);
-    }
-    this.soundtrack.syncScheduler();
+    if (on) this.core.ensure();
+    this.sync();
   }
 
   setSound(on: boolean, chime = false) {
+    if (on === this.core.isSoundOn) return;
     this.core.setSound(on);
-    if (on) {
-      this.core.ensure();
-      this.fx.ambient.ensureStarted();
-      if (this.currentScene) {
-        this.fx.ambient.update(this.currentScene, this.showering, this.cloudRain, this.gust);
-      }
-      if (chime) this.fx.playSkySparkle(0.5, 0.35);
-    }
+    if (on) this.core.ensure();
+    this.sync();
+    if (on && chime) this.fx.playSkySparkle(0.5, 0.35);
   }
 
   setScene(scene: Scene, announceSound = false) {
     const prev = this.currentScene;
-    this.currentScene = scene;
-    if (this.core.context) {
-      this.fx.ambient.ensureStarted();
-      this.soundtrack.setScene(scene);
-      this.fx.ambient.update(scene, this.showering, this.cloudRain, this.gust);
-      if (announceSound && prev) {
-        if (prev.kind !== scene.kind) this.fx.playSceneChange();
-        else if (prev.weather !== scene.weather) this.fx.playWeatherChange(scene.weather);
-      }
+    // Never retain a painted scene: it owns every layer, cloud and animation closure.
+    const { kind, hour, weather, seed, W, H, u, wind, climate, wx, water } = scene;
+    this.currentScene = { kind, hour, weather, seed, W, H, u, wind, climate, wx, water };
+    if (prev && prev.kind === kind && prev.hour === hour && prev.weather === weather && prev.seed === seed) {
+      if (this.scored === prev) this.scored = this.currentScene;
+    }
+    this.sync();
+    if (announceSound && prev) {
+      if (prev.kind !== kind) this.fx.playSceneChange();
+      else if (prev.weather !== weather) this.fx.playWeatherChange(weather);
     }
   }
 
@@ -90,7 +87,7 @@ export class DaydreamAudio {
     this.showering = showering;
     this.cloudRain = cloudRain;
     this.gust = gust;
-    if (!this.core.context) return;
+    if (!this.core.context || !this.core.isSoundOn || !this.core.isActive) return;
     if (changed) {
       this.fx.ambient.update(scene, showering, cloudRain, gust);
     }
@@ -247,7 +244,7 @@ export class DaydreamAudio {
   }
 
   destroy() {
-    this.initialized = false;
+    this.currentScene = this.scored = null;
     this.soundtrack.destroy();
     this.fx.destroy();
     this.core.destroy();

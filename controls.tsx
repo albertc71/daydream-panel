@@ -1,7 +1,7 @@
 import type { PanelKeys } from "@infinitary/contracts";
 import { IconButton } from "@infinitary/ui";
 import type { ReactNode } from "react";
-import type { Daydream, Spark } from "./engine";
+import { type Daydream, SCENE_KEYS, type Spark } from "./engine";
 
 /** Every control is 28 px, the rail's row height, on the rail and in full screen alike. */
 const SIZE = 28;
@@ -12,11 +12,11 @@ const Icon = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
-type SceneAct = { engine: () => Daydream | null; keys: PanelKeys };
+type SceneAct = { run: (command: (engine: Daydream) => void) => void; keys: PanelKeys };
 
-export function NewSceneButton({ engine, keys }: SceneAct) {
+export function NewSceneButton({ run, keys }: SceneAct) {
   return (
-    <IconButton label="New scene" restWords="New scene · N" size={SIZE} {...keys["new-scene"]} onClick={() => engine()?.newScene(true, true)}>
+    <IconButton label="New scene" restWords="New scene · N" size={SIZE} {...keys["new-scene"]} onClick={() => run((engine) => engine.newScene(true, true))}>
       <Icon>
         <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
         <path d="M21 3v5h-5" />
@@ -28,17 +28,17 @@ export function NewSceneButton({ engine, keys }: SceneAct) {
 }
 
 /** The four scene actions, each naming the key that does the same while the scene has focus. */
-export function SceneButtons({ engine, keys }: SceneAct) {
+export function SceneButtons({ run, keys }: SceneAct) {
   return (
     <>
-      <NewSceneButton engine={engine} keys={keys} />
-      <IconButton label="Next hour" restWords="Next hour · T" size={SIZE} {...keys["next-hour"]} onClick={() => engine()?.nextHour()}>
+      <NewSceneButton run={run} keys={keys} />
+      <IconButton label="Next hour" restWords="Next hour · T" size={SIZE} {...keys["next-hour"]} onClick={() => run((engine) => engine.nextHour())}>
         <Icon>
           <circle cx="12" cy="12" r="10" />
           <path d="M12 6v6l4 2" />
         </Icon>
       </IconButton>
-      <IconButton label="Change the weather" restWords="Change the weather · W" size={SIZE} {...keys.weather} onClick={() => engine()?.nextWeather()}>
+      <IconButton label="Change the weather" restWords="Change the weather · W" size={SIZE} {...keys.weather} onClick={() => run((engine) => engine.nextWeather())}>
         <Icon>
           <path d="M12 2v2" />
           <path d="m4.93 4.93 1.41 1.41" />
@@ -48,7 +48,7 @@ export function SceneButtons({ engine, keys }: SceneAct) {
           <path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z" />
         </Icon>
       </IconButton>
-      <IconButton label="Show a surprise" restWords="Show a surprise · S" size={SIZE} {...keys.surprise} onClick={() => engine()?.surpriseNow()}>
+      <IconButton label="Show a surprise" restWords="Show a surprise · S" size={SIZE} {...keys.surprise} onClick={() => run((engine) => engine.surpriseNow())}>
         <Icon>
           <path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0Z" />
           <path d="M20 3v4" />
@@ -160,8 +160,8 @@ export function IdeaTools({ engine, keys, spark, draft }: IdeaAct) {
   );
 }
 
-/** The scene's own keys, shared by the rail and full screen; true when the key did something. */
-export function sceneKey(key: string, engine: Daydream | null, act: { toggleMusic: () => void; toggleSound: () => void; full?: () => void }) {
+/** Both views consume recognised keys even when their actions must wait for a scene. */
+export function sceneKey(key: string, run: SceneAct["run"], act: { toggleMusic: () => void; toggleSound: () => void; full?: () => void }) {
   if (key === "m" || key === "M") {
     act.toggleMusic();
     return true;
@@ -174,5 +174,7 @@ export function sceneKey(key: string, engine: Daydream | null, act: { toggleMusi
     act.full();
     return true;
   }
-  return engine?.key(key) ?? false;
+  if (!SCENE_KEYS.has(key)) return false;
+  run((engine) => engine.key(key));
+  return true;
 }

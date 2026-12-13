@@ -14,7 +14,7 @@ import { chance, int, pick, range, rand } from "./rng";
 import { type BurstOptions, type Layer, type Run, type Stage, type Surprise } from "./stage";
 import { SURPRISES, surpriseById } from "./surprise-list";
 import { WeatherFx } from "./weather";
-import { type Cloud, HOURS, type LayerName, type Scene, type SceneSpec, type Spot, WEATHERS, makeScene, randomSpec, randomWeather, weathersFor } from "./world";
+import { type Cloud, HOURS, type LayerName, type Scene, type SceneSpec, type Spot, WEATHERS, describeScene, makeScene, randomSpec, randomWeather, weathersFor } from "./world";
 
 export type Caption = { text: string; tone: "scene" | "hint" | "surprise" | "moment" };
 export type Spark = { lead: string; text: string; walkerId: number | null };
@@ -42,6 +42,15 @@ type Wiggle = { spot: Spot; age: number };
 type Splash = { x: number; y: number; age: number; layer: LayerName; size: number };
 type Jumper = { x: number; y: number; dir: number; age: number; life: number; len: number; color: RGB; layer: LayerName };
 type Streak = { x: number; y: number; vx: number; vy: number; age: number; life: number };
+
+export const SCENE_KEYS: ReadonlyMap<string, string> = new Map([
+  ["Enter", "idea"], [" ", "idea"],
+  ["n", "new"], ["N", "new"],
+  ["t", "hour"], ["T", "hour"],
+  ["w", "weather"], ["W", "weather"],
+  ["s", "surprise"], ["S", "surprise"],
+  ["ArrowLeft", "pan"], ["ArrowRight", "pan"],
+]);
 
 const FRAME = 1000 / 30;
 const SURPRISE_FIRST = [35, 70];
@@ -122,6 +131,8 @@ export class Daydream implements Stage {
   private pending: Surprise | null = null;
   private recent: string[] = [];
   private active = false;
+  private deferred: { scene: ReturnType<typeof describeScene>; fresh: boolean } | null = null;
+  private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private raf = 0;
   private last = 0;
   private clock: ReturnType<typeof setInterval>;
@@ -147,14 +158,14 @@ export class Daydream implements Stage {
   private lastSpeaker: Walker | null = null;
   private audio = new DaydreamAudio();
 
-  constructor(private canvas: HTMLCanvasElement, private hooks: Hooks, width: number, aspect = 0.62) {
+  constructor(private canvas: HTMLCanvasElement, private hooks: Hooks, width: number, aspect = 0.62, initial?: SceneSpec) {
     this.ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.W = Math.max(120, Math.round(width));
     this.aspect = aspect;
     this.H = Math.round(this.W * aspect);
     this.sizeCanvas();
-    this.scene = makeScene(randomSpec(), this.W, this.aspect, this.dpr);
+    this.scene = makeScene(initial ?? randomSpec(), this.W, this.aspect, this.dpr);
     this.drifter = new Drifter(this.scene);
     this.weather = new WeatherFx(this.scene);
     this.life = this.newLife();
@@ -180,9 +191,16 @@ export class Daydream implements Stage {
     return this.W;
   }
 
+  /** The logical scene can be ahead of the last painted frame while paused. */
+  get current() {
+    return this.deferred?.scene ?? this.scene;
+  }
+
   destroy() {
     this.setActive(false);
     clearInterval(this.clock);
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    this.fade = this.surprise = this.press = null;
     this.audio.destroy();
   }
 
@@ -204,14 +222,15 @@ export class Daydream implements Stage {
   setActive(active: boolean) {
     if (active === this.active) return;
     this.active = active;
+    if (!active) this.fade = null;
+    if (active && this.deferred) {
+      const { scene, fresh } = this.deferred;
+      this.deferred = null;
+      this.paintScene(scene, fresh, false);
+    }
     this.audio.setActive(active);
     if (active) {
-      if (this.pending) {
-        const def = this.pending;
-        this.pending = null;
-        this.hooks.summary(null);
-        this.startSurprise(def);
-      }
+      this.playPending();
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.frame);
     } else if (this.raf) {
@@ -238,7 +257,7 @@ export class Daydream implements Stage {
 
   newScene(blend = true, fromUser = false) {
     if (fromUser) this.audio.unlock();
-    this.switchTo(randomSpec(this.scene), blend, true);
+    this.switchTo(randomSpec(this.current), blend, true);
     this.nextSceneAt = Date.now() + range(rand, SCENE_EVERY[0], SCENE_EVERY[1]) * 1000;
     if (chance(rand, 0.35)) this.showHint();
   }
@@ -246,18 +265,18 @@ export class Daydream implements Stage {
   /** The same place an hour on, as the sun or moon moves. */
   nextHour(step = 1) {
     this.audio.unlock();
-    const s = this.scene;
+    const s = this.current;
     const hour = HOURS[(HOURS.indexOf(s.hour) + step + HOURS.length) % HOURS.length];
     const fits = weathersFor(hour, s.climate);
     const weather = fits.includes(s.weather) ? s.weather : randomWeather(hour, s.climate);
-    this.audio.celestial(s.celestial.kind, hour, s.celestial.x);
+    if (this.active) this.audio.celestial(this.scene.celestial.kind, hour, this.scene.celestial.x);
     this.switchTo({ kind: s.kind, hour, weather, seed: s.seed }, true, false);
   }
 
   /** The same place and hour under the next weather that suits it. */
   nextWeather() {
     this.audio.unlock();
-    const s = this.scene;
+    const s = this.current;
     const fits = weathersFor(s.hour, s.climate);
     const order = WEATHERS.filter((w) => fits.includes(w));
     const weather = order[(order.indexOf(s.weather) + 1) % order.length] ?? "fair";
@@ -285,7 +304,7 @@ export class Daydream implements Stage {
     w.speaking = 8;
     say(w, "idea", 4.5);
     this.spark(w);
-    this.draw();
+    if (this.active) this.draw();
   }
 
   /** Another idea from whoever shared the last one. */
@@ -296,41 +315,43 @@ export class Daydream implements Stage {
   /** A key pressed while the scene has focus; true when it did something. */
   key(key: string): boolean {
     this.audio.unlock();
-    switch (key) {
-      case "Enter":
-      case " ":
+    switch (SCENE_KEYS.get(key)) {
+      case "idea":
         this.speak();
         return true;
-      case "n":
-      case "N":
+      case "new":
         this.newScene(true, true);
         return true;
-      case "t":
-      case "T":
+      case "hour":
         this.nextHour(key === "T" ? -1 : 1);
         return true;
-      case "w":
-      case "W":
+      case "weather":
         this.nextWeather();
         return true;
-      case "s":
-      case "S":
+      case "surprise":
         this.surpriseNow();
         return true;
-      case "ArrowLeft":
-      case "ArrowRight":
+      case "pan":
         this.aim = key === "ArrowLeft" ? -1 : 1;
         this.aimHold = 3;
-        if (!this.active) this.draw();
         return true;
       default:
         return false;
     }
   }
 
+  /** A returning rail may still be collapsed. Adopt the stage's choice without echoing it. */
+  restore(spec: SceneSpec) {
+    this.moments = null;
+    this.deferred = { scene: describeScene(spec), fresh: true };
+    this.report();
+  }
+
   /** For a preview: show exactly this scene, play this surprise, or let time run. */
   show(spec: SceneSpec) {
-    this.switchTo(spec, false, true, false);
+    this.deferred = this.fade = null;
+    this.paintScene(spec, true, false);
+    this.tellScene();
   }
 
   play(id: string) {
@@ -354,7 +375,8 @@ export class Daydream implements Stage {
     this.audio.unlock();
     this.press = { walker: this.walkerAt(x, y), x, y, ms: performance.now(), dragging: false, held: false, trail: [[x, y, performance.now() / 1000]] };
     // Holding needs time to pass even while the loop sleeps.
-    if (!this.active) setTimeout(() => this.checkHold(), 560);
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    if (!this.active) this.holdTimer = setTimeout(() => this.checkHold(), 560);
   }
 
   pointerMove(x: number, y: number) {
@@ -389,7 +411,6 @@ export class Daydream implements Stage {
         }
         w.z = Math.max(0, w.y - feet);
         this.setCursor("grabbing");
-        if (!this.active) this.draw();
         return;
       }
     } else if (p && !p.held && y < s.groundTop - 6 && Math.hypot(x - p.x, y - p.y) > 10) {
@@ -404,7 +425,6 @@ export class Daydream implements Stage {
       if (Math.abs(dx) > 2.5) this.audio.windGust(x, Math.min(1, Math.abs(this.gustNow) / (28 * s.u)));
       if (chance(rand, 0.7)) this.burst(x, y, 1, { kind: "sparkle", speed: 6 * s.u, life: 0.7, size: 1.6, layer: "sky" });
       this.setCursor("grabbing");
-      if (!this.active) this.draw();
       return;
     }
     if (!p) {
@@ -416,7 +436,6 @@ export class Daydream implements Stage {
           other.dir = x > other.x ? 1 : -1;
         }
       }
-      if (!this.active) this.draw();
     }
   }
 
@@ -434,7 +453,6 @@ export class Daydream implements Stage {
     }
     else if (Math.hypot(x - p.x, y - p.y) < 6) this.touch(x, y);
     this.setCursor(p.walker ? "grab" : "pointer");
-    if (!this.active) this.draw();
   }
 
   pointerLeave() {
@@ -489,7 +507,7 @@ export class Daydream implements Stage {
   }
 
   spark(w: Walker | null, lead?: string, topic?: string) {
-    const s = this.scene;
+    const s = this.current;
     const text = nextIdea({ species: w?.sp.id, place: s.kind, hour: s.hour, weather: s.weather, topic });
     if (w) {
       this.lastSpeaker = w;
@@ -607,12 +625,12 @@ export class Daydream implements Stage {
     } else if (now >= this.nextWeatherAt) {
       this.nextWeatherAt = now + range(rand, WEATHER_EVERY[0], WEATHER_EVERY[1]) * 1000;
       if (!this.surprise && chance(rand, 0.45)) {
-        const s = this.scene;
+        const s = this.current;
         const weather = randomWeather(s.hour, s.climate, s.weather);
         this.switchTo({ kind: s.kind, hour: s.hour, weather, seed: s.seed }, this.active, false);
       }
     }
-    this.report();
+    if (this.active) this.report();
   };
 
   private update(dt: number) {
@@ -692,6 +710,7 @@ export class Daydream implements Stage {
     if (this.surprise && !this.surprise.run.update(dt, t)) {
       this.recent = [this.surprise.def.id, ...this.recent].slice(0, 8);
       this.surprise = null;
+      this.playPending();
       this.report();
     }
 
@@ -1063,12 +1082,11 @@ export class Daydream implements Stage {
     const p = this.press;
     if (!p || p.held || p.dragging) return;
     if (performance.now() - p.ms < 550) {
-      if (!this.active) setTimeout(() => this.checkHold(), 120);
+      if (!this.active) this.holdTimer = setTimeout(() => this.checkHold(), 120);
       return;
     }
     p.held = true;
     this.hold(p);
-    if (!this.active) this.draw();
   }
 
   private hold(p: Press) {
@@ -1487,6 +1505,14 @@ export class Daydream implements Stage {
     return pick(rand, fresh.length ? fresh : fits.length ? fits : SURPRISES);
   }
 
+  private playPending() {
+    if (!this.active || this.surprise || !this.pending) return;
+    const def = this.pending;
+    this.pending = null;
+    this.hooks.summary(null);
+    this.startSurprise(def);
+  }
+
   private startSurprise(def: Surprise) {
     if (this.surprise) return;
     const fitting = def.fits(this.scene) ? def : this.pickSurprise();
@@ -1512,16 +1538,18 @@ export class Daydream implements Stage {
 
   private rebuild(W: number, aspect: number) {
     const fx = W / this.W;
-    const old = this.scene;
+    const { bandTop, bandBottom, groundTop, H } = this.scene;
     this.W = W;
     this.aspect = aspect;
     this.H = Math.round(W * aspect);
     this.sizeCanvas();
-    this.scene = makeScene({ kind: old.kind, hour: old.hour, weather: old.weather, seed: old.seed }, this.W, this.aspect, this.dpr);
-    this.drifter = new Drifter(this.scene);
-    this.weather = new WeatherFx(this.scene);
-    this.life = this.newLife();
-    const band = (y: number) => this.scene.bandTop + ((y - old.bandTop) / Math.max(1, old.bandBottom - old.bandTop)) * (this.scene.bandBottom - this.scene.bandTop);
+    this.replaceScene(this.current);
+    if (this.deferred) {
+      this.resetForScene(this.deferred.fresh);
+      this.deferred = null;
+    }
+    this.audio.setScene(this.scene);
+    const band = (y: number) => this.scene.bandTop + ((y - bandTop) / Math.max(1, bandBottom - bandTop)) * (this.scene.bandBottom - this.scene.bandTop);
     for (const w of this.walkers) {
       w.x *= fx;
       w.y = band(w.y);
@@ -1530,13 +1558,12 @@ export class Daydream implements Stage {
         w.goal.x *= fx;
         w.goal.y = band(w.goal.y);
       }
-      w.look = lookOf(w.raw, this.scene.tint);
     }
     for (const t of this.treats) {
       t.x *= fx;
       t.y = band(t.y);
     }
-    const ground = (y: number) => this.scene.groundTop + ((y - old.groundTop) / Math.max(1, old.H - old.groundTop)) * (this.H - this.scene.groundTop);
+    const ground = (y: number) => this.scene.groundTop + ((y - groundTop) / Math.max(1, H - groundTop)) * (this.H - this.scene.groundTop);
     for (const sp of this.sprouts) {
       sp.x *= fx;
       sp.y = ground(sp.y);
@@ -1545,16 +1572,33 @@ export class Daydream implements Stage {
       b.x *= fx;
       b.y = band(b.y);
     }
-    this.rains = [];
-    this.splashes = [];
-    this.jumpers = [];
-    this.wiggles = [];
     this.fade = null;
+    // Resizing clears the bitmap even when this view is paused beside the stage.
     this.draw();
     this.report();
   }
 
-  private switchTo(spec: SceneSpec, blend: boolean, fresh: boolean, announce = true) {
+  private replaceScene(spec: SceneSpec) {
+    // Running surprises capture the scene object. Keep that identity, not its obsolete surfaces.
+    Object.assign(this.scene, makeScene(spec, this.W, this.aspect, this.dpr));
+    for (const w of this.walkers) w.look = lookOf(w.raw, this.scene.tint);
+    this.drifter = new Drifter(this.scene);
+    this.weather = new WeatherFx(this.scene);
+    this.life = this.newLife();
+    this.rains = [];
+    this.splashes = [];
+    this.jumpers = [];
+    this.wiggles = [];
+  }
+
+  private switchTo(spec: SceneSpec, blend: boolean, fresh: boolean) {
+    this.fade = null;
+    if (!this.active) {
+      this.deferred = { scene: describeScene(spec), fresh: fresh || !!this.deferred?.fresh };
+      this.moment(this.current.name, 5);
+      this.tellScene();
+      return;
+    }
     if (blend) {
       const img = document.createElement("canvas");
       img.width = this.canvas.width;
@@ -1562,15 +1606,11 @@ export class Daydream implements Stage {
       (img.getContext("2d") as CanvasRenderingContext2D).drawImage(this.canvas, 0, 0);
       this.fade = { img, age: 0 };
     }
-    const next = makeScene(spec, this.W, this.aspect, this.dpr);
-    this.scene = next;
-    this.drifter = new Drifter(next);
-    this.weather = new WeatherFx(next);
-    this.life = this.newLife();
-    this.rains = [];
-    this.splashes = [];
-    this.jumpers = [];
-    this.wiggles = [];
+    this.paintScene(spec, fresh, true);
+    this.tellScene();
+  }
+
+  private resetForScene(fresh: boolean) {
     if (fresh) {
       this.sprouts = [];
       this.builds = [];
@@ -1578,22 +1618,25 @@ export class Daydream implements Stage {
       for (const w of this.walkers) w.target = null;
     }
     for (const w of this.walkers) {
-      w.look = lookOf(w.raw, next.tint);
       if (w.state === "seek" || w.state === "eat" || (fresh && w.state === "goto")) {
         w.state = "idle";
         w.goal = null;
         w.timer = 1;
       }
     }
-    this.audio.setScene(next, announce);
+  }
+
+  private paintScene(spec: SceneSpec, fresh: boolean, announce: boolean) {
+    this.replaceScene(spec);
+    this.resetForScene(fresh);
+    this.audio.setScene(this.scene, announce);
     this.draw();
-    if (announce) this.moment(next.name, 5);
+    if (announce) this.moment(this.scene.name, 5);
     else this.report();
-    this.tellScene();
   }
 
   private tellScene() {
-    const { kind, hour, weather, seed } = this.scene;
+    const { kind, hour, weather, seed } = this.current;
     this.hooks.scene?.({ kind, hour, weather, seed });
   }
 
@@ -1912,7 +1955,7 @@ export class Daydream implements Stage {
   }
 
   private report() {
-    const s = this.scene;
+    const s = this.current;
     let caption: Caption;
     if (this.surprise) caption = { text: this.surprise.line, tone: "surprise" };
     else if (this.moments && this.moments.until > this.time) caption = { text: this.moments.text, tone: "moment" };

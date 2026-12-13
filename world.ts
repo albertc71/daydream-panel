@@ -294,10 +294,19 @@ function canvas(W: number, H: number, dpr: number): [HTMLCanvasElement, CanvasRe
 
 export type SceneSpec = { kind: Kind; hour: Hour; weather: Weather; seed: number };
 
-export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: number): Scene {
+/** Timing, captions and handoff continue while the view has no use for painted layers. */
+export function describeScene(spec: SceneSpec) {
   const { kind, hour, seed } = spec;
   const def = placeOf(kind);
-  const weather = WEATHER[spec.weather].fits(LIGHT[hour], def.climate, hour) ? spec.weather : "fair";
+  const weather: Weather = WEATHER[spec.weather].fits(LIGHT[hour], def.climate, hour) ? spec.weather : "fair";
+  const suffix = WEATHER[weather].name;
+  const name = `${def.name} ${HOUR_NAME[hour]}${suffix ? `, ${suffix}` : ""}`;
+  return { kind, hour, seed, weather, name, climate: def.climate, celestial: { kind: LIGHT[hour].celestial } };
+}
+
+export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: number): Scene {
+  const { kind, hour, seed, weather, name } = describeScene(spec);
+  const def = placeOf(kind);
   const wx = WEATHER[weather];
   const r = seeded(seed);
   const base = LIGHT[hour];
@@ -335,7 +344,7 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
     seed,
     aspect,
     place: def.name,
-    name: `${def.name} ${HOUR_NAME[hour]}${wx.name ? `, ${wx.name}` : ""}`,
+    name,
     climate: def.climate,
     light,
     wx,
