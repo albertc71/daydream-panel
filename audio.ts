@@ -236,7 +236,9 @@ export class DaydreamAudio {
   }
 
   surpriseStart(id: string, x?: number) {
-    this.fx.playSurpriseStart(id, this.normX(x));
+    const nx = this.normX(x);
+    this.fx.playSurpriseStart(id, nx);
+    this.soundtrack.playStoryMotif(id, nx);
   }
 
   surpriseCue(cue: string, x?: number) {

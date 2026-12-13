@@ -45,7 +45,7 @@ type SpeciesVoice = {
   bright: number;
 };
 
-/** Distinct voice signature for all 36 Daydream character species. */
+/** Distinct voice signature for all 36 Daydream walker species plus visiting Fig and Crumb. */
 export const SPECIES_VOICES: Record<string, SpeciesVoice> = {
   mochi: { hz: 420, style: "squish", bright: 0.8 },
   kit: { hz: 680, style: "yip", bright: 1.0 },
@@ -83,6 +83,8 @@ export const SPECIES_VOICES: Record<string, SpeciesVoice> = {
   nib: { hz: 710, style: "yip", bright: 0.96 },
   pippin: { hz: 840, style: "chirp", bright: 1.02 },
   skim: { hz: 740, style: "chime", bright: 0.98 },
+  fig: { hz: 470, style: "voice", bright: 0.94 },
+  crumb: { hz: 660, style: "chirp", bright: 1.02 },
 };
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
@@ -213,6 +215,10 @@ class AmbientBed {
       this.targetWater = 0.26;
       this.targetWaterFreq = 680;
       this.targetWaterWave = 0.09;
+    } else if (kind === "post") {
+      this.targetWater = 0.22;
+      this.targetWaterFreq = 640;
+      this.targetWaterWave = 0.08;
     } else if (kind === "jungle") {
       this.targetWater = 0.24;
       this.targetWaterFreq = 1300;
@@ -1092,6 +1098,42 @@ export class SoundFxEngine {
         this.core.duckMusic(0.65, 1.5);
         [60, 67, 72, 79, 83].forEach((m, i) => this.core.playLead("glass", mtof(m), now + i * 0.08, 1.2, 0.3, (i - 2) * 0.15, out));
         break;
+      case "cloud-sheep":
+        this.noise("pink", "bandpass", 920, 1520, 2.2, 0.24, 0.16, pan, 0, 0.32);
+        this.tone(420, 560, 0.16, 0.16, "sine", pan, 0.04, 0.28);
+        break;
+      case "tide-boat":
+        this.playWaterSplash(xNorm, 0.6);
+        this.tone(310, 440, 0.18, 0.16, "triangle", pan, 0.06, 0.32);
+        break;
+      case "glass-blooms":
+        this.noise("pink", "bandpass", 1600, 2500, 2.6, 0.2, 0.12, pan, 0, 0.36);
+        this.core.playLead("glass", mtof(81), now + 0.04, 0.75, 0.26, pan, out);
+        break;
+      case "book-flock":
+        this.noise("pink", "bandpass", 1800, 2900, 1.8, 0.18, 0.2, pan, 0, 0.24);
+        this.noise("pink", "bandpass", 1500, 2400, 1.8, 0.16, 0.16, pan, 0.12, 0.24);
+        break;
+      case "pear-parade":
+        this.core.playPerc("woodblock", now, true, 0.32, out);
+        this.core.playPerc("woodblock", now + 0.14, false, 0.26, out);
+        break;
+      case "moon-ferry":
+        this.noise("brown", "lowpass", 520, 320, 0.9, 0.36, 0.18, pan, 0, 0.38);
+        this.core.playLead("moonBell", mtof(73), now + 0.05, 0.95, 0.28, pan, out);
+        break;
+      case "fig-crumb-umbrella":
+        this.noise("pink", "bandpass", 1100, 2100, 1.8, 0.18, 0.18, pan, 0, 0.26);
+        this.tone(340, 620, 0.12, 0.16, "sine", pan, 0.03, 0.24);
+        break;
+      case "fig-crumb-hat":
+        this.noise("pink", "bandpass", 1400, 2600, 2.2, 0.2, 0.15, pan, 0, 0.28);
+        this.core.playLead("harp", mtof(79), now + 0.06, 0.45, 0.26, pan, out);
+        break;
+      case "fig-crumb-snow":
+        this.noise("white", "bandpass", 2100, 1100, 1.4, 0.16, 0.15, pan, 0, 0.2);
+        this.core.playLead("musicbox", mtof(84), now + 0.05, 0.55, 0.26, pan, out);
+        break;
       default:
         [72, 76, 79].forEach((m, i) => this.core.playLead("celesta", mtof(m), now + i * 0.07, 0.6, 0.3, pan, out));
         break;
@@ -1201,6 +1243,31 @@ export class SoundFxEngine {
         break;
       case "splash-big":
         this.playWaterSplash(xNorm, 1.3);
+        break;
+      case "sheep-sock":
+        this.tone(390, 740, 0.13, 0.22, "sine", pan, 0, 0.28);
+        this.core.playLead("nylonGuitar", mtof(77), now + 0.05, 0.45, 0.3, pan, out);
+        break;
+      case "bottle-reply":
+        this.playWaterSplash(xNorm, 0.55);
+        this.tone(480, 720, 0.14, 0.18, "sine", pan, 0.04, 0.32);
+        this.core.playLead("rhodes", mtof(74), now + 0.08, 0.55, 0.28, pan, out);
+        break;
+      case "glass-bloom":
+        [76, 81, 85].forEach((m, i) => this.core.playLead("glass", mtof(m), now + i * 0.06, 0.72, 0.28, pan + (i - 1) * 0.12, out));
+        break;
+      case "book-note":
+        this.noise("pink", "bandpass", 1700, 2800, 1.9, 0.16, 0.2, pan, 0, 0.24);
+        this.core.playLead("feltPiano", mtof(77), now + 0.04, 0.6, 0.3, pan, out);
+        this.core.playLead("flute", mtof(81), now + 0.12, 0.45, 0.24, pan, out);
+        break;
+      case "pear-join":
+        this.core.playPerc("woodblock", now, true, 0.32, out);
+        this.core.playLead("marimba", mtof(72), now + 0.04, 0.38, 0.34, pan, out);
+        this.core.playLead("marimba", mtof(76), now + 0.12, 0.42, 0.32, pan, out);
+        break;
+      case "star-hop":
+        [73, 76, 80, 85].forEach((m, i) => this.core.playLead("moonBell", mtof(m), now + i * 0.065, 0.85, 0.28, pan + (i - 1.5) * 0.1, out));
         break;
       default:
         this.core.playLead("celesta", mtof(79), now, 0.45, 0.28, pan, out);
