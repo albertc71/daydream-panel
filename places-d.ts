@@ -3,6 +3,7 @@
 // that tells the scene's hour.
 
 import { type RGB, TAU, css, darken, lighten, mix, rgb } from "./color";
+import { attachDiscovery } from "./discoveries";
 import { type Ctx, type Paint, blades, canopy, circle, fillRidge, ground, lamp, ridge, ridgeAt, scatter, shadeOf, trunk, vgrad } from "./paint-kit";
 import { type Rng, chance, int, pick, range } from "./rng";
 import type { Hour, LayerName, PlaceDef, Scene } from "./world";
@@ -500,6 +501,7 @@ const mushroom: PlaceDef = {
       littleShrooms(front, s, r, cx + (k ? -4 : 4) * u, H - 1 * u, 4, 2 * big, 1, true);
     }
     s.drift = "spores";
+    attachDiscovery(s, "mushroom", { x: doorX, y: s.bandBottom - 3 * u, layer: "near", altX: doorX + (left ? 30 : -30) * u, altY: s.bandBottom - 3 * u });
     s.birds = !L.lamps && s.wx.precip === "none";
     s.life = ["snail", "frogs", "moths", "owl", "bats"];
   },
@@ -1078,6 +1080,13 @@ const square: PlaceDef = {
     near.fillRect(doorX - 2.5 * u, cb - 14 * u, 5 * u, 7 * u);
     circle(near, doorX + dir * -2.2 * u, cb - 6.5 * u, 0.6 * u, css(shadeOf(s, 0xf2c84a, 0.94)));
     s.spots.push({ kind: "house", x: (doorX + (winX0 + winX1) / 2) / 2, y: cb - 12 * u, w: cafeW * 0.8, h: 22 * u });
+    if ((s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm") && L.windows) {
+      const streak = near.createLinearGradient(0, cb, 0, Math.min(H, cb + 20 * u));
+      streak.addColorStop(0, css(rgb(0xffd484), 0.28));
+      streak.addColorStop(1, css(rgb(0xffd484), 0));
+      near.fillStyle = streak;
+      near.fillRect(winX0, cb, winX1 - winX0, Math.min(H - cb, 20 * u));
+    }
     // The sign board and the striped, scalloped awning.
     near.fillStyle = css(shadeOf(s, 0x2a2a30, 0.94));
     near.fillRect(cx0 + 4 * u, sfTop - 15 * u, cafeW - 10 * u, 6 * u);
@@ -1219,6 +1228,7 @@ const square: PlaceDef = {
       circle(front, fx, fy, 0.6 * u, css(lighten(petal, 0.4)));
     }
     s.drift = L.dark ? "motes" : "leaves";
+    attachDiscovery(s, "square", { x: left ? cx0 + 12 * u : cx0 + cafeW - 12 * u, y: cb - 33 * u, layer: "near", altX: (winX0 + winX1) / 2, altY: cb - 33 * u });
     s.birds = !L.lamps;
     s.life = ["crows", "cat", "moths", "balloons"];
   },

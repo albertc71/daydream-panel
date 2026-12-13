@@ -1,5 +1,5 @@
 // Unified Daydream audio facade: coordinates the shared Web Audio core,
-// 24-scene procedural soundtrack, ambient weather beds, and interactive SFX.
+// 30-scene procedural soundtrack, ambient weather beds, and interactive SFX.
 
 import { SoundCore } from "./sound-core";
 import { type LifeSoundKind, SoundFxEngine, type VoiceMood } from "./sound-fx";

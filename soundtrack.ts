@@ -1,6 +1,5 @@
 // Procedural Web Audio soundtrack composer for every Daydream scene.
-// Each of the 24 places has its own key, scale, meter, tempo, chord progression,
-// instrumentation, accompaniment texture, and curated melodic motifs, gently
+// 24 bespoke scene scores and 6 explicit place mappings cover all 30 places, gently
 // adapted to the hour of day and current weather.
 
 import {
@@ -743,7 +742,18 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
   },
 };
 
+const NEW_PLACE_SCORES: Record<string, string> = {
+  laundry: "isles",
+  post: "seaside",
+  glass: "jungle",
+  books: "snow",
+  pear: "meadow",
+  ferry: "lake",
+};
+
 export function getScoreForPlace(kind: string): SceneScore {
+  const mapped = NEW_PLACE_SCORES[kind];
+  if (mapped && SCENE_SCORES[mapped]) return { ...SCENE_SCORES[mapped], kind };
   return SCENE_SCORES[kind] ?? SCENE_SCORES.sakura;
 }
 

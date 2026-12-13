@@ -220,6 +220,24 @@ export type LifeKind =
 /** A piece of a place that moves on its own, drawn each frame on a depth layer. */
 export type Anim = { layer: LayerName; draw: (ctx: CanvasRenderingContext2D, t: number, s: Scene) => void };
 
+/** Optional resident walker target passed into a discovery reaction when that resident is present. */
+export type DiscoveryTarget = { x: number; y: number; speciesId: string; name: string };
+
+/** One interactive discovery prop attached to a place, triggered by tap or D. */
+export type Discovery = {
+  id: string;
+  label: string;
+  afterLine: string;
+  sound: "chime" | "bell" | "rock" | "boat" | "flowers";
+  resident?: { speciesId: string; afterLine: string };
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  layer: LayerName;
+  draw: (ctx: CanvasRenderingContext2D, s: Scene, progress: number, hover: number, t: number, target?: DiscoveryTarget | null) => void;
+};
+
 export type Scene = {
   kind: Kind;
   hour: Hour;
@@ -258,6 +276,8 @@ export type Scene = {
   drift: Drift;
   birds: boolean;
   spots: Spot[];
+  /** One place-specific interactive discovery prop, tapped directly or triggered with D. */
+  discovery: Discovery | null;
   /** Open water the captain can splash and fish can jump from, as a box. */
   water: { left: number; right: number; top: number; bottom: number; layer?: LayerName } | null;
   /** Points on a ledge, wire or branch where a cat, owl or crow may sit. */
@@ -319,6 +339,18 @@ function paintBands(kind: Kind, H: number, u: number, horizon: number, ground: n
     case "isles":
     case "lavender":
     case "jungle": return { front: false };
+    case "laundry":
+      return { far: [horizon - 18 * u, ground + 10 * u], mid: [ground - 46 * u, ground + 12 * u], near: [ground - 12 * u, H], front: false };
+    case "post":
+      return { far: [horizon - 14 * u, ground + 4], mid: [ground - 42 * u, ground + 14 * u], near: [ground - 2 * u, H], front: false };
+    case "glass":
+      return { far: [horizon - 16 * u, H], mid: [ground - 42 * u, H], near: [ground - 2 * u, H], front: branch };
+    case "books":
+      return { far: [horizon - 28 * u, H], mid: [ground - 48 * u, ground + 14 * u], near: [ground - 2 * u, H], front: branch };
+    case "pear":
+      return { far: [horizon - 14 * u, H], mid: [ground - 20 * u, H], near: [horizon - 54 * u, H], front: branch };
+    case "ferry":
+      return { far: [horizon - 24 * u, H], mid: [ground - 40 * u, ground + 16 * u], near: [ground - 2 * u, H], front: false };
     default: return {};
   }
 }
@@ -415,6 +447,7 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
     drift: "none",
     birds: false,
     spots: [],
+    discovery: null,
     water: null,
     perches: [],
     chimneys: [],
@@ -476,6 +509,14 @@ function paintSky(ctx: CanvasRenderingContext2D, s: Scene, r: Rng) {
   g.addColorStop(1, css(L.horizon));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  if (s.aspect > 0.85) {
+    // Frame Tall's extra sky softly from the upper edge before painting stars and celestial glow.
+    const topBand = ctx.createLinearGradient(0, 0, 0, H * 0.28);
+    topBand.addColorStop(0, css(darken(L.top, L.dark ? 0.35 : 0.16), L.dark ? 0.32 : 0.18));
+    topBand.addColorStop(1, css(L.top, 0));
+    ctx.fillStyle = topBand;
+    ctx.fillRect(0, 0, W, H * 0.28);
+  }
 
   if (L.stars > 0) {
     const count = Math.round(110 * Math.min(1.2, L.stars) * (W / 276) * (horizon / (s.H0 * 0.6)));
@@ -537,6 +578,13 @@ function paintSky(ctx: CanvasRenderingContext2D, s: Scene, r: Rng) {
     ctx.fillStyle = band;
     ctx.fillRect(-60 * s.u, -40 * s.u, 120 * s.u, 80 * s.u);
     ctx.restore();
+    if (s.hour === "sunset" || s.hour === "golden" || s.hour === "sunrise") {
+      const peach = ctx.createLinearGradient(0, horizon - 26 * s.u, 0, horizon + 4);
+      peach.addColorStop(0, css([255, 196, 152], 0));
+      peach.addColorStop(1, css([255, 196, 152], 0.24 * L.band * (1 - s.wx.veil * 0.6)));
+      ctx.fillStyle = peach;
+      ctx.fillRect(0, horizon - 26 * s.u, W, 26 * s.u + 4);
+    }
   }
   ctx.globalAlpha = hidden ? 0.55 : 1;
   ctx.fillStyle = css(L.disc);

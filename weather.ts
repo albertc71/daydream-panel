@@ -271,10 +271,11 @@ export class WeatherFx {
   /** On the ground, behind the walkers: rain rings in the puddles. */
   drawGround(ctx: CanvasRenderingContext2D) {
     if (!this.rings.length) return;
-    ctx.lineWidth = 0.5;
+    const tint = this.scene.light.lamps ? mix(rgb(0xdcecff), rgb(0xffe0a8), 0.35) : rgb(0xdcecff);
+    ctx.lineWidth = 0.55;
     for (const r of this.rings) {
       const k = r.age / r.life;
-      ctx.strokeStyle = css(rgb(0xdcecff), 0.5 * (1 - k));
+      ctx.strokeStyle = css(tint, 0.55 * (1 - k));
       ctx.beginPath();
       ctx.ellipse(r.x, r.y, r.size * (0.3 + k), r.size * 0.32 * (0.3 + k), 0, 0, TAU);
       ctx.stroke();
@@ -297,9 +298,9 @@ export class WeatherFx {
     }
     for (const f of this.flakes) {
       const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.size);
-      g.addColorStop(0, css([255, 255, 255], 0.85));
-      g.addColorStop(0.5, css([255, 255, 255], 0.35));
-      g.addColorStop(1, css([255, 255, 255], 0));
+      g.addColorStop(0, css([255, 255, 255], 0.92));
+      g.addColorStop(0.45, css([240, 248, 255], 0.42));
+      g.addColorStop(1, css([220, 236, 255], 0));
       ctx.fillStyle = g;
       ctx.fillRect(f.x - f.size, f.y - f.size, f.size * 2, f.size * 2);
     }

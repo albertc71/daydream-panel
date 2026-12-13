@@ -1,6 +1,7 @@
 // The first eight places, painted in depth layers: far, mid, near and front.
 
 import { TAU, css, darken, lighten, mix, rgb } from "./color";
+import { attachDiscovery } from "./discoveries";
 import {
   type Paint,
   blades,
@@ -68,6 +69,7 @@ const sakura: PlaceDef = {
     s.perches.push({ x: tx + lean * 2 + (left ? 14 : -14) * u, y: horizon - 18 * u, layer: "near" });
     scatter(near, s, r, [0xf8c4d6, 0xffdbe6, 0xf0a8c2], 34, 1.2);
     cornerBranch(front, s, r, !left, 0x5a3a3e, s.tint(rgb(0xf6bcd2), 0.6), 14);
+    attachDiscovery(s, "sakura", { x: left ? W * 0.66 : W * 0.34, y: groundTop + 2 * u, altX: W * 0.5, altY: groundTop + 2 * u });
     s.drift = "petals";
     s.birds = !s.light.dark;
     s.life = ["butterflies", "bees", "bats", "owl", "moths", "snail", "plane", "satellite"];
@@ -175,6 +177,7 @@ const seaside: PlaceDef = {
     front.fillStyle = css(L.lamps ? rgb(0xffe6a0) : shadeOf(s, 0xd8e0e8, 1));
     front.fillRect(px - 2 * u, H - 51 * u, 4 * u, 4 * u);
     if (L.lamps) lamp(s, px, H - 49 * u, r, 0xffe6a0, 4, "front");
+    attachDiscovery(s, "seaside", { x: left ? W * 0.34 : W * 0.66, y: groundTop - 5 * u, altX: W * 0.5, altY: groundTop - 5 * u });
     s.drift = "none";
     s.birds = !L.dark;
     s.life = ["gulls", "sails", "fish", "crabs", "cat", "plane", "satellite", "moths"];
@@ -270,6 +273,7 @@ const rooftops: PlaceDef = {
       s.perches.push({ x, y: top + 3.5 * u + sag - 0.4, layer: "mid" });
     }
     s.drift = L.lamps ? "motes" : "none";
+    attachDiscovery(s, "rooftops", { x: tankX < W * 0.5 ? Math.min(W - 22 * u, tankX + 26 * u) : Math.max(22 * u, tankX - 26 * u), y: groundTop - 16 * u, altX: W * 0.5, altY: groundTop - 16 * u });
     s.birds = !L.lamps;
     s.life = ["crows", "cat", "plane", "satellite", "moths", "bats", "balloons"];
   },
@@ -368,6 +372,7 @@ const shrine: PlaceDef = {
       s.spots.push({ kind: "lamp", x: lx, y: base - 10 * u, w: 10 * u, h: 16 * u });
     }
     cornerTufts(front, s, r, 0x2f6a3a, [0xf2d27a, 0xffffff], chance(r, 0.5) ? "left" : "right");
+    attachDiscovery(s, "shrine", { x: tx + (tx < W * 0.5 ? span * 0.5 + 6 * u : -span * 0.5 - 6 * u), y: base - 33 * u, altX: tx < W * 0.5 ? W * 0.8 : W * 0.2, altY: base - 33 * u });
     s.drift = L.dark ? "fireflies" : "leaves";
     s.life = ["dragonflies", "owl", "bats", "moths", "snail", "squirrel", "crows"];
   },
@@ -404,6 +409,7 @@ const meadow: PlaceDef = {
     blades(near, s, r, 0x4e8a3e, 60);
     s.spots.push({ kind: "flowers", x: W * range(r, 0.2, 0.8), y: s.bandBottom, w: W * 0.3, h: 6 * u });
     cornerTufts(front, s, r, 0x4e8a3e, [0xffffff, 0xffe066, 0xffa8c8], "both");
+    attachDiscovery(s, "meadow", { x: W * 0.5, y: groundTop - 8 * u, altX: W * 0.3, altY: groundTop - 8 * u });
     s.drift = L.dark ? "fireflies" : "seeds";
     s.birds = !L.lamps;
     s.life = ["butterflies", "bees", "dragonflies", "ladybugs", "deer", "balloons", "bats", "owl", "satellite", "snail"];
@@ -474,6 +480,7 @@ const snow: PlaceDef = {
     const left = chance(r, 0.5);
     cornerBranch(front, s, r, left, 0x3a2a20, s.tint(rgb(0x2e5a4a), 0.5), 8);
     cornerBranch(front, s, r, left, 0x3a2a20, s.tint(rgb(0xf4f8ff), 0.4), 6);
+    attachDiscovery(s, "snow", { x: sx + (sx < W * 0.5 ? 19 : -19) * u, y: sy - 2 * u, altX: W * 0.5, altY: sy - 2 * u });
     s.drift = "snow";
     s.life = ["owl", "smoke", "deer", "squirrel", "satellite", "plane", "crows"];
   },
@@ -559,6 +566,7 @@ const isles: PlaceDef = {
     near.strokeStyle = stone;
     near.stroke();
     s.perches.push({ x: ax - 7.3 * u, y: groundTop - 26 * u, layer: "near" });
+    attachDiscovery(s, "isles", { x: ax < W * 0.5 ? W * 0.76 : W * 0.24, y: groundTop - 2 * u, altX: W * 0.5, altY: groundTop - 2 * u });
     s.drift = "motes";
     s.birds = !L.lamps;
     s.life = ["jellies", "balloons", "butterflies", "satellite", "bats"];
@@ -605,6 +613,7 @@ const autumn: PlaceDef = {
     }
     scatter(near, s, r, leaves, 50, 1.4);
     cornerBranch(front, s, r, chance(r, 0.5), 0x4a3030, s.tint(rgb(pick(r, leaves)), 0.5), 12);
+    attachDiscovery(s, "autumn", { x: W * 0.5, y: groundTop + 3 * u, altX: W * 0.32, altY: groundTop + 3 * u });
     s.drift = "maple";
     s.birds = !L.lamps;
     s.life = ["squirrel", "deer", "owl", "bats", "dragonflies", "crows", "smoke"];
