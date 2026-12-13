@@ -249,12 +249,13 @@ export function paintPuffs(ctx: Ctx, puffs: Puff[], baseY: number, lit: RGB, sha
     ctx.beginPath();
     ctx.arc(cx, cy, p.r * 0.88, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = css(lighten(lit, 0.45), 0.42);
-    ctx.lineWidth = Math.max(0.7, p.r * 0.11);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.r * 0.92, Math.PI * 1.12, Math.PI * 1.88);
-    ctx.stroke();
   }
+  const rimH = Math.max(3, (bottom - top) * 0.22);
+  const topRim = ctx.createLinearGradient(0, top, 0, top + rimH);
+  topRim.addColorStop(0, css(lighten(lit, 0.42), 0.34));
+  topRim.addColorStop(1, css(lighten(lit, 0.42), 0));
+  ctx.fillStyle = topRim;
+  ctx.fillRect(-1000, top, 4000, rimH);
   const softH = Math.max(4, (bottom - top) * 0.24);
   const baseSoft = ctx.createLinearGradient(0, baseY - softH, 0, baseY);
   baseSoft.addColorStop(0, css(shade, 0));
