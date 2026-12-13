@@ -19,6 +19,8 @@ export type Pose = {
   dance: boolean;
   /** Asleep: eyes closed, sitting or curled. */
   sleep: boolean;
+  /** Playful tap/glance reaction: a species may show its signature flourish. */
+  react?: boolean;
   t: number;
 };
 
@@ -35,6 +37,8 @@ export type Species = {
   draw: (ctx: CanvasRenderingContext2D, c: Look, p: Pose) => void;
   /** Climates where it is most at home: it turns up there more often. */
   home?: readonly Climate[];
+  /** Optional home place id: favored in that place without being mandatory. */
+  homePlace?: string;
   /** "night" ones come out after dark, "day" ones keep to daylight; neither means any time. */
   hours?: "day" | "night";
   /** Needs no umbrella in the rain: a frog, a ghost, a jellyfish. */
@@ -78,15 +82,17 @@ export function eyes(ctx: CanvasRenderingContext2D, at: [number, number][], rx: 
       ctx.stroke();
       continue;
     }
-    const wide = p.held ? 1.18 : 1;
+    const wide = p.held ? 1.18 : p.react ? 1.08 : 1;
     ell(ctx, x, y, rx * wide, ry * wide);
     path(ctx, dark);
-    ell(ctx, x, y + ry * 0.32, rx * 0.72, ry * 0.5);
+    ell(ctx, x, y + ry * 0.34, rx * 0.74, ry * 0.52);
     path(ctx, iris);
-    ell(ctx, x - rx * 0.28, y - ry * 0.38, rx * 0.48, rx * 0.48);
+    ell(ctx, x, y + ry * 0.52, rx * 0.46, ry * 0.24);
+    path(ctx, [255, 255, 245], undefined, 0.35);
+    ell(ctx, x - rx * 0.28, y - ry * 0.38, rx * 0.5, rx * 0.5);
     path(ctx, [255, 255, 255]);
-    ell(ctx, x + rx * 0.32, y + ry * 0.4, rx * 0.2, rx * 0.2);
-    path(ctx, [255, 255, 255], undefined, 0.85);
+    ell(ctx, x + rx * 0.32, y + ry * 0.4, rx * 0.22, rx * 0.22);
+    path(ctx, [255, 255, 255], undefined, 0.88);
   }
 }
 
@@ -219,10 +225,17 @@ export function drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.moveTo(-1.6, -0.6);
   ctx.lineTo(0, 2);
   ctx.lineTo(1.6, -0.6);
-  ctx.fillStyle = css([255, 255, 255], 0.95);
+  ctx.fillStyle = css([255, 255, 255], 0.96);
   ctx.fill();
-  ctx.strokeStyle = css([60, 70, 100], 0.35);
-  ctx.lineWidth = 0.6;
+  ctx.strokeStyle = css([52, 62, 94], 0.42);
+  ctx.lineWidth = 0.65;
+  ctx.stroke();
+  // Soft upper edge light so bubbles read clearly against both dark and bright skies.
+  ctx.strokeStyle = css([255, 255, 255], 0.85);
+  ctx.lineWidth = 0.55;
+  ctx.beginPath();
+  ctx.moveTo(-4, -9.2);
+  ctx.lineTo(4, -9.2);
   ctx.stroke();
   const cy = -5.2;
   switch (kind) {

@@ -45,7 +45,7 @@ type SpeciesVoice = {
   bright: number;
 };
 
-/** Distinct voice signature for all 30 Daydream character species. */
+/** Distinct voice signature for all 36 Daydream character species. */
 export const SPECIES_VOICES: Record<string, SpeciesVoice> = {
   mochi: { hz: 420, style: "squish", bright: 0.8 },
   kit: { hz: 680, style: "yip", bright: 1.0 },
@@ -77,6 +77,12 @@ export const SPECIES_VOICES: Record<string, SpeciesVoice> = {
   calf: { hz: 260, style: "whale", bright: 0.8 },
   painter: { hz: 455, style: "voice", bright: 0.95 },
   granny: { hz: 335, style: "voice", bright: 0.8 },
+  peg: { hz: 610, style: "pluck", bright: 0.92 },
+  clack: { hz: 490, style: "wood", bright: 0.95 },
+  basil: { hz: 280, style: "purr", bright: 0.75 },
+  nib: { hz: 710, style: "yip", bright: 0.96 },
+  pippin: { hz: 840, style: "chirp", bright: 1.02 },
+  skim: { hz: 740, style: "chime", bright: 0.98 },
 };
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
@@ -959,7 +965,7 @@ export class SoundFxEngine {
     }
   }
 
-  // --- All 36 Surprises (Arrival, Mid-Events & Interactive Tap) -------------------------
+  // --- All 45 Surprises (Arrival, Mid-Events & Interactive Tap) -------------------------
 
   playSurpriseStart(id: string, xNorm = 0.5) {
     const r = this.ready(`surp-start:${id}`, 0.4);

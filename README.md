@@ -42,16 +42,17 @@ away; one whose permissions differ shows you what changed and waits for your yes
 - **A scene that changes.** Every ten minutes or so a new scene comes in, and the weather
   turns on its own. Tap the sun or the moon to move the hour on yourself; tap each place's
   painted detail, the ground, the water or the sky and the scene answers.
-- **Surprises.** Parades, fireworks, magic circles and more drop in now and then, or on
-  request.
-- **Ideas.** Tap a character and they share a prompt. The pencil button starts a message
-  with it.
+- **Surprises.** Parades, fireworks, magic circles, six tappable home-place stories (tap the
+  story prop for a second ending), and Fig and Crumb's weather visits drop in now and then,
+  or on request.
+- **Ideas.** Tap a character—including visiting Fig or Crumb—and they share a prompt. The
+  pencil button starts a message with it.
 - **Music and sound.** A procedural soundtrack and sound effects, each with its own switch.
 - **Controls under the scene.** One row holds new scene, next hour, weather and surprise,
   then music and sound effects, then full screen and the menu. Resting on a button shows its
   name and its key. Music or sound effects that are off show a slashed icon.
-- **Words on the scene.** The caption sits on the sky, and an idea appears in a speech card
-  under the scene, its tail pointing at whoever shared it.
+- **Words on the scene.** The caption sits on the sky with a matching weather or scene motif,
+  and an idea appears in a speech card under the scene, its tail pointing at whoever shared it.
 - **Full screen.** The full-screen button, the button in the panel's title row, F on the scene
   or the Show Daydream full screen command opens Daydream as a big card in the middle of the
   app, on the same place, hour and weather. Its controls fade while the pointer rests. Esc or

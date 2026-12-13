@@ -1,7 +1,7 @@
 import type { PanelProps } from "@infinitary/contracts";
 import { RowMenu } from "@infinitary/ui";
 import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AudioButtons, FullScreenButton, IdeaTools, NewSceneButton, SceneButtons, sceneKey } from "./controls";
+import { AudioButtons, CaptionMotifIcon, FullScreenButton, IdeaTools, NewSceneButton, SceneButtons, sceneKey } from "./controls";
 import styles from "./daydream.css";
 import { type Caption, Daydream, type SceneSpec, type Spark } from "./engine";
 import { SCENE_KEY, STAGE_CARD, watchStage } from "./one-scene";
@@ -43,7 +43,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
   const choose = choice.choose;
   const { connect, musicOn, soundOn, toggleMusic, toggleSound } = useAudio(store, engineRef);
   const { run, attach } = useCommands(store);
-  const [caption, setCaption] = useState<Caption>({ text: "", tone: "scene" });
+  const [caption, setCaption] = useState<Caption>({ text: "", tone: "scene", motif: "sun" });
   const [spark, setSpark] = useState<Spark | null>(null);
   const [speaker, setSpeaker] = useState<{ x: number; y: number } | null>(null);
   const [place, setPlace] = useState<{ left: number; tail: number } | null>(null);
@@ -250,6 +250,12 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
       {caption.text}
     </span>
   );
+  const captionWithMotif = (
+    <>
+      {caption.text ? <CaptionMotifIcon motif={caption.motif} /> : null}
+      {captionText}
+    </>
+  );
 
   const row = (
     <div className="daydream-row">
@@ -303,7 +309,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
           onPointerLeave={() => engineRef.current?.pointerLeave()}
           onKeyDown={onKeyDown}
         />
-        {chip && caption.text ? <div className="daydream-chip">{captionText}</div> : null}
+        {chip && caption.text ? <div className="daydream-chip">{captionWithMotif}</div> : null}
         {balloon ? (
           <div ref={balloonRef} className="daydream-balloon" style={{ left: place?.left ?? 8, visibility: place ? "visible" : "hidden" }} aria-hidden="true">
             <span className="daydream-spark-lead">{spark.lead}:</span> {spark.text}
@@ -327,7 +333,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
       ) : comic ? (
         <>
           {row}
-          <div className="daydream-caption">{captionText}</div>
+          <div className="daydream-caption">{captionWithMotif}</div>
           <div className="daydream-spark-row" data-comic={balloon ? "" : undefined}>
             <p className="daydream-spark" aria-live="polite">
               {spark ? (
@@ -343,7 +349,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
         </>
       ) : (
         <>
-          {panorama ? <div className="daydream-caption">{captionText}</div> : null}
+          {panorama ? <div className="daydream-caption">{captionWithMotif}</div> : null}
           {speech}
           {row}
         </>

@@ -16,7 +16,8 @@ import { SURPRISES, surpriseById } from "./surprise-list";
 import { WeatherFx } from "./weather";
 import { type Cloud, type DiscoveryTarget, HOURS, type LayerName, type Scene, type SceneSpec, type Spot, WEATHERS, describeScene, makeScene, randomSpec, randomWeather, weathersFor } from "./world";
 
-export type Caption = { text: string; tone: "scene" | "hint" | "surprise" | "moment" };
+export type CaptionMotif = "rain" | "snow" | "flower" | "sun" | "moon" | "cloud" | "star";
+export type Caption = { text: string; tone: "scene" | "hint" | "surprise" | "moment"; motif: CaptionMotif };
 export type Spark = { lead: string; text: string; walkerId: number | null };
 
 export type Hooks = {
@@ -158,6 +159,7 @@ export class Daydream implements Stage {
   private lastGround: { x: number; y: number; at: number } | null = null;
   private speakerId: number | null = null;
   private lastSpeaker: Walker | null = null;
+  private lastVisitor: { lead: string; topic: string; nx: number; ny: number } | null = null;
   private discoveryState: { phase: "idle" | "in" | "hold" | "out"; age: number; progress: number; focusGlow: number; targetWalker: Walker | null } = { phase: "idle", age: 0, progress: 0, focusGlow: 0, targetWalker: null };
   private hoverDiscovery = false;
   private reducedMotion = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null : null;
@@ -319,8 +321,22 @@ export class Daydream implements Stage {
     if (this.active) this.draw();
   }
 
+  /** True when the user's system prefers reduced motion. */
+  get prefersReducedMotion(): boolean {
+    return !!this.reducedMotion?.matches;
+  }
+
   /** Another idea from whoever shared the last one. */
   another() {
+    if (this.lastVisitor) {
+      this.visitorSpark(
+        this.lastVisitor.lead,
+        this.lastVisitor.topic,
+        this.lastVisitor.nx * this.W,
+        this.lastVisitor.ny * this.H,
+      );
+      return;
+    }
     this.speak(this.lastSpeaker);
   }
 
@@ -554,6 +570,7 @@ export class Daydream implements Stage {
   spark(w: Walker | null, lead?: string, topic?: string) {
     const s = this.current;
     const text = nextIdea({ species: w?.sp.id, place: s.kind, hour: s.hour, weather: s.weather, topic });
+    this.lastVisitor = null;
     if (w) {
       this.lastSpeaker = w;
       w.speaking = Math.max(w.speaking, 8);
@@ -561,6 +578,26 @@ export class Daydream implements Stage {
     }
     this.audio.ideaSpark(w?.sp.id ?? null, w?.x);
     this.hooks.spark({ lead: lead ?? w?.name ?? "A thought", text, walkerId: w?.id ?? null });
+  }
+
+  visitorSpark(lead: string, topic: string, x: number, y: number) {
+    const s = this.current;
+    const text = nextIdea({ place: s.kind, hour: s.hour, weather: s.weather, topic });
+    const nx = x / Math.max(1, this.W);
+    const ny = Math.max(0, y) / Math.max(1, this.H);
+    this.lastSpeaker = null;
+    this.lastVisitor = { lead, topic, nx, ny };
+    this.speakerId = lead === "Crumb" ? -2 : -1;
+    this.hooks.speaker({ x: nx, y: ny });
+    this.audio.ideaSpark(null, x);
+    this.hooks.spark({ lead, text, walkerId: this.speakerId });
+    if (this.active) this.draw();
+  }
+
+  storyLine(text: string) {
+    if (this.surprise) this.surprise.line = text;
+    this.moment(text, 3.5);
+    this.report();
   }
 
   grow(x: number, y: number) {
@@ -756,6 +793,7 @@ export class Daydream implements Stage {
     if (this.surprise && !this.surprise.run.update(dt, t)) {
       this.recent = [this.surprise.def.id, ...this.recent].slice(0, 8);
       this.surprise = null;
+      if (this.speakerId !== null && this.speakerId < 0) this.setSpeaker(null);
       this.playPending();
       this.report();
     }
@@ -795,6 +833,7 @@ export class Daydream implements Stage {
     w.blink -= dt;
     w.happy -= dt;
     w.chatCool -= dt;
+    if (w.state !== "chat" && w.chatTilt) w.chatTilt *= Math.max(0, 1 - dt * 8);
     if (w.speaking > 0) {
       w.speaking -= dt;
       if (w.speaking <= 0 && w.id === this.speakerId) this.setSpeaker(null);
@@ -1051,6 +1090,10 @@ export class Daydream implements Stage {
             w.timer = 3;
             w.chatCool = 16;
           }
+          // One tilts gently toward the other, who answers with a soft blink.
+          a.chatTilt = 0.13 * a.dir;
+          b.chatTilt = -0.08 * b.dir;
+          b.blinkIn = 0.35;
           say(a, pick(rand, ["heart", "note", "dots", "sparkle", "music", "book"] as const), 1.6);
           say(b, pick(rand, ["heart", "note", "question", "sparkle", "flower", "star"] as const), 1.6, 0.8);
           this.audio.chat(a.sp.id, b.sp.id, (a.x + b.x) / 2);
@@ -1059,6 +1102,7 @@ export class Daydream implements Stage {
           if (chance(rand, 0.25) && !this.surprise) {
             const text = nextIdea({ duo: true });
             this.lastSpeaker = a;
+            this.lastVisitor = null;
             a.speaking = 6;
             this.setSpeaker(a);
             this.audio.ideaSpark(a.sp.id, a.x);
@@ -1732,6 +1776,8 @@ export class Daydream implements Stage {
       this.builds = [];
       this.treats = [];
       if (this.hint.text.includes("press D")) this.hint.until = 0;
+      this.lastVisitor = null;
+      if (this.speakerId !== null && this.speakerId < 0) this.setSpeaker(null);
       for (const w of this.walkers) w.target = null;
     }
     for (const w of this.walkers) {
@@ -2089,14 +2135,27 @@ export class Daydream implements Stage {
     this.hooks.speaker({ x: head.x / s.W, y: Math.max(0, head.y) / s.H });
   }
 
+  private motifFor(): CaptionMotif {
+    const s = this.current;
+    const w = s.weather;
+    if (w === "rain" || w === "drizzle" || w === "storm") return "rain";
+    if (w === "snow") return "snow";
+    if (w === "aurora") return "star";
+    if (["sakura", "meadow", "lavender", "glass", "garden", "pear", "autumn", "ginkgo"].includes(s.kind) && (w === "clear" || w === "fair")) return "flower";
+    if (w === "fog" || w === "mist" || w === "overcast" || w === "cloudy" || w === "windy" || w === "haze") return "cloud";
+    if (s.celestial.kind === "moon") return ["observatory", "ferry", "isles"].includes(s.kind) ? "star" : "moon";
+    return "sun";
+  }
+
   private report() {
     const s = this.current;
+    const motif = this.motifFor();
     let caption: Caption;
-    if (this.surprise) caption = { text: this.surprise.line, tone: "surprise" };
-    else if (this.moments && this.moments.until > this.time) caption = { text: this.moments.text, tone: "moment" };
-    else if (this.time < this.hint.until) caption = { text: this.hint.text === HINTS[0] ? `Tap the ground, a cloud or the ${s.celestial.kind}` : this.hint.text, tone: "hint" };
-    else caption = { text: s.name, tone: "scene" };
-    const key = `${caption.tone}:${caption.text}`;
+    if (this.surprise) caption = { text: this.surprise.line, tone: "surprise", motif };
+    else if (this.moments && this.moments.until > this.time) caption = { text: this.moments.text, tone: "moment", motif };
+    else if (this.time < this.hint.until) caption = { text: this.hint.text === HINTS[0] ? `Tap the ground, a cloud or the ${s.celestial.kind}` : this.hint.text, tone: "hint", motif };
+    else caption = { text: s.name, tone: "scene", motif };
+    const key = `${caption.tone}:${caption.motif}:${caption.text}`;
     if (key !== this.said.caption) {
       this.said.caption = key;
       this.hooks.caption(caption);

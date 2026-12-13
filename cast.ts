@@ -4,10 +4,11 @@ import type { Species } from "./figure-kit";
 import { rand } from "./rng";
 import { SPECIES_A } from "./species-a";
 import { SPECIES_B } from "./species-b";
+import { SPECIES_C } from "./species-c";
 import { BASE_SPECIES } from "./walkers";
 import type { Scene } from "./world";
 
-export const SPECIES: readonly Species[] = [...BASE_SPECIES, ...SPECIES_A, ...SPECIES_B];
+export const SPECIES: readonly Species[] = [...BASE_SPECIES, ...SPECIES_A, ...SPECIES_B, ...SPECIES_C];
 
 export const speciesById = (id: string) => SPECIES.find((s) => s.id === id) ?? SPECIES[0];
 
@@ -15,6 +16,7 @@ export const speciesById = (id: string) => SPECIES.find((s) => s.id === id) ?? S
 export function weightOf(sp: Species, s: Scene) {
   let w = 1;
   if (sp.home?.includes(s.climate)) w *= 3;
+  if (sp.homePlace === s.kind) w *= 4;
   if (sp.hours === "night" && !s.light.dark) w *= 0.15;
   if (sp.hours === "day" && s.light.dark) w *= 0.2;
   if (sp.human) w *= 0.8;

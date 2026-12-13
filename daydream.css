@@ -27,8 +27,56 @@
 .daydream-caption {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 5px;
   min-width: 0;
+}
+
+.daydream-motif {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--fg-2);
+}
+
+.daydream-motif[data-motif="rain"] {
+  color: color-mix(in srgb, #2e9a6e 68%, var(--fg-1));
+}
+
+.daydream-motif[data-motif="flower"] {
+  color: color-mix(in srgb, #c84b6e 68%, var(--fg-1));
+}
+
+.daydream-motif[data-motif="snow"] {
+  color: color-mix(in srgb, #2e84b8 68%, var(--fg-1));
+}
+
+.daydream-motif[data-motif="sun"],
+.daydream-motif[data-motif="star"] {
+  color: color-mix(in srgb, #c28516 70%, var(--fg-1));
+}
+
+.daydream-motif[data-motif="moon"] {
+  color: color-mix(in srgb, #6e5cc8 68%, var(--fg-1));
+}
+
+.daydream-motif[data-motif="cloud"] {
+  color: color-mix(in srgb, #5c708e 65%, var(--fg-2));
+}
+
+/* Keep neutral controls with a gentle hover or focus tint without shifting sizes or targets. */
+.daydream-row button:hover,
+.daydream-stage-bar button:hover,
+.daydream-overlay button:hover,
+.daydream-idea-tools button:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.daydream-row button:focus-visible,
+.daydream-stage-bar button:focus-visible,
+.daydream-overlay button:focus-visible,
+.daydream-idea-tools button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: var(--focus-ring);
 }
 
 /* One row of controls: the scene's actions, its sound, then full screen and the menu. */
@@ -189,6 +237,9 @@
   position: absolute;
   top: var(--space-2);
   left: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   max-width: calc(100% - 2 * var(--space-2));
   padding: 2px var(--space-2);
   border-radius: var(--radius-pill);
@@ -282,6 +333,18 @@
   background: color-mix(in srgb, var(--bg-1) 84%, transparent);
   box-shadow: var(--shadow-1);
   backdrop-filter: blur(8px);
+}
+
+.daydream-stage-caption {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.daydream-stage-words .daydream-motif {
+  width: 15px;
+  height: 15px;
 }
 
 .daydream-stage-words .daydream-caption-text,
