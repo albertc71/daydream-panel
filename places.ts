@@ -372,7 +372,7 @@ const shrine: PlaceDef = {
       s.spots.push({ kind: "lamp", x: lx, y: base - 10 * u, w: 10 * u, h: 16 * u });
     }
     cornerTufts(front, s, r, 0x2f6a3a, [0xf2d27a, 0xffffff], chance(r, 0.5) ? "left" : "right");
-    attachDiscovery(s, "shrine", { x: tx < W * 0.5 ? Math.min(W - 14 * u, tx + span * 0.5 + 8 * u) : Math.max(14 * u, tx - span * 0.5 - 8 * u), y: base - 12 * u, altX: tx < W * 0.5 ? W * 0.8 : W * 0.2, altY: base - 12 * u });
+    attachDiscovery(s, "shrine", { x: tx + (tx < W * 0.5 ? span * 0.5 + 6 * u : -span * 0.5 - 6 * u), y: base - 33 * u, altX: tx < W * 0.5 ? W * 0.8 : W * 0.2, altY: base - 33 * u });
     s.drift = L.dark ? "fireflies" : "leaves";
     s.life = ["dragonflies", "owl", "bats", "moths", "snail", "squirrel", "crows"];
   },
@@ -480,7 +480,7 @@ const snow: PlaceDef = {
     const left = chance(r, 0.5);
     cornerBranch(front, s, r, left, 0x3a2a20, s.tint(rgb(0x2e5a4a), 0.5), 8);
     cornerBranch(front, s, r, left, 0x3a2a20, s.tint(rgb(0xf4f8ff), 0.4), 6);
-    attachDiscovery(s, "snow", { x: sx + (sx < W * 0.5 ? 11 : -11) * u, y: sy - 2 * u, altX: W * 0.5, altY: sy - 2 * u });
+    attachDiscovery(s, "snow", { x: sx + (sx < W * 0.5 ? 19 : -19) * u, y: sy - 2 * u, altX: W * 0.5, altY: sy - 2 * u });
     s.drift = "snow";
     s.life = ["owl", "smoke", "deer", "squirrel", "satellite", "plane", "crows"];
   },

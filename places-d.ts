@@ -501,7 +501,7 @@ const mushroom: PlaceDef = {
       littleShrooms(front, s, r, cx + (k ? -4 : 4) * u, H - 1 * u, 4, 2 * big, 1, true);
     }
     s.drift = "spores";
-    attachDiscovery(s, "mushroom", { x: giant.x + (left ? 14 : -14) * u, y: groundTop + 1 * u, layer: "near", altX: W * 0.5, altY: groundTop + 1 * u });
+    attachDiscovery(s, "mushroom", { x: doorX, y: s.bandBottom - 3 * u, layer: "near", altX: doorX + (left ? 30 : -30) * u, altY: s.bandBottom - 3 * u });
     s.birds = !L.lamps && s.wx.precip === "none";
     s.life = ["snail", "frogs", "moths", "owl", "bats"];
   },
@@ -1228,7 +1228,7 @@ const square: PlaceDef = {
       circle(front, fx, fy, 0.6 * u, css(lighten(petal, 0.4)));
     }
     s.drift = L.dark ? "motes" : "leaves";
-    attachDiscovery(s, "square", { x: left ? cx0 + cafeW + 6 * u : cx0 - 6 * u, y: cb - 9 * u, layer: "near", altX: W * 0.5, altY: cb - 9 * u });
+    attachDiscovery(s, "square", { x: left ? cx0 + 12 * u : cx0 + cafeW - 12 * u, y: cb - 33 * u, layer: "near", altX: (winX0 + winX1) / 2, altY: cb - 33 * u });
     s.birds = !L.lamps;
     s.life = ["crows", "cat", "moths", "balloons"];
   },

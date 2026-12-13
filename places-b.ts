@@ -819,7 +819,7 @@ const observatory: PlaceDef = {
 
     // Front: dry grass with a few small flowers in the corner away from the hill.
     cornerTufts(front, s, r, 0x8a8248, [0xf2d04a, 0xc8a0e8], right ? "left" : "right");
-    attachDiscovery(s, "observatory", { x: right ? W * 0.3 : W * 0.7, y: groundTop - 5 * u, altX: W * 0.5, altY: groundTop - 5 * u });
+    attachDiscovery(s, "observatory", { x: sx + (right ? -24 : 24) * u, y: s.bandBottom - 4 * u, altX: W * 0.5, altY: s.bandBottom - 4 * u });
     s.drift = "seeds";
     s.birds = !L.lamps;
     s.life = ["owl", "bats", "satellite", "moths"];
@@ -1231,7 +1231,7 @@ const station: PlaceDef = {
     front.fillRect(hx - 2.2 * u, H - 55 * u, 4.4 * u, 1.2 * u);
     if (L.lamps) lamp(s, hx, H - 54 * u, lr, 0xfff0c8, 4, "front");
     cornerTufts(front, s, r, 0x5a8a4a, [0xffffff, 0xf2d27a], left ? "left" : "right");
-    attachDiscovery(s, "station", { x: x0 + ws * (left ? 0.36 : 0.64), y: groundTop - 3 * u, altX: left ? W * 0.68 : W * 0.32, altY: groundTop - 3 * u });
+    attachDiscovery(s, "station", { x: x0 + ws * 0.5, y: s.bandBottom - 4 * u, altX: left ? W * 0.72 : W * 0.28, altY: s.bandBottom - 4 * u });
     s.drift = "seeds";
     s.birds = !L.lamps;
     s.life = ["crows", "dragonflies", "cat", "moths"];
@@ -2364,7 +2364,7 @@ const beach: PlaceDef = {
       frond(front, fx, -6 * u, ang, len * u, len * u * 0.35, 4.2 * u, darken(green, a * 0.12));
     }
     cornerTufts(front, s, r, 0x4a8a3a, [0xf0a0d0, 0xffffff, 0xc8a0f0], left ? "left" : "right");
-    attachDiscovery(s, "beach", { x: left ? W * 0.88 : W * 0.12, y: groundTop + 7 * u, altX: W * 0.5, altY: groundTop + 7 * u });
+    attachDiscovery(s, "beach", { x: castleX, y: s.bandBottom - 3 * u, altX: W * 0.5, altY: s.bandBottom - 3 * u });
     s.drift = "none";
     s.birds = !L.lamps;
     s.life = ["crabs", "gulls", "sails", "fish", "satellite"];
@@ -2761,7 +2761,7 @@ const canyon: PlaceDef = {
     front.lineTo(bcx, H);
     front.stroke();
     for (const k of [-1.4, 0, 1.4]) circle(front, bcx + k * u, H - 9 * u, 0.9 * u, css(s.tint(rgb(0xf06a8a), 0.5)));
-    attachDiscovery(s, "canyon", { x: W * 0.34, y: groundTop - 2 * u, altX: W * 0.66, altY: groundTop - 2 * u });
+    attachDiscovery(s, "canyon", { x: rx + side * 2 * u, y: s.bandBottom - 4 * u, altX: W * 0.5, altY: s.bandBottom - 4 * u });
     s.drift = "sand";
     s.birds = !L.lamps;
     s.life = ["tumbleweed", "crows", "bats", "satellite"];

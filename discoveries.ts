@@ -976,15 +976,15 @@ function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: n
       ctx.arc(-3.2 * u, 0.5 * u, 4.6 * u, 0, TAU);
       ctx.fill();
       ctx.stroke();
-      // Wooden peg beside dryer; arcs toward Peg when present.
+      // Wooden peg beside dryer; arcs all the way to Peg when present.
       ctx.fillStyle = ink(s, 0xc89056, 0.7);
       ctx.fillRect(8.5 * u, -2 * u, 1.8 * u, 9.5 * u);
       if (p > 0.01) {
-        const endX = target ? Math.max(-40 * u, Math.min(40 * u, target.x - x)) : 9.4 * u;
-        const endY = target ? Math.max(-18 * u, Math.min(18 * u, target.y - y - 10 * u)) : -3 * u;
+        const endX = target ? Math.max(4 * u, Math.min(s.W - 4 * u, target.x)) - x : 9.4 * u;
+        const endY = target ? Math.max(4 * u, Math.min(s.H - 4 * u, target.y - 10 * u)) - y : -3 * u;
         const arc = Math.sin(p * Math.PI);
         const sx = -3.2 * u + (endX + 3.2 * u) * p;
-        const sy = 0.5 * u + (endY - 0.5 * u) * p - 7 * u * arc;
+        const sy = 0.5 * u + (endY - 0.5 * u) * p - Math.max(7 * u, Math.abs(endX) * 0.14) * arc;
         sock(ctx, s, sx, sy, 3.2 * u, p * TAU * 0.95);
       }
       break;
@@ -1008,14 +1008,14 @@ function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: n
       ctx.fillRect(-0.5 * u, -4.8 * u, 1 * u, 4.8 * u);
       ctx.fillRect(0, -4.8 * u, 3 * u, 2 * u);
       ctx.restore();
-      // Sorting tray; letter arcs toward Clack when present.
+      // Sorting tray; letter arcs all the way to Clack when present.
       ctx.fillStyle = ink(s, 0xc89660, 0.7);
       ctx.fillRect(3.5 * u, 5.2 * u, 7.5 * u, 2.4 * u);
       if (p > 0.01) {
-        const endX = target ? Math.max(-40 * u, Math.min(40 * u, target.x - x)) : 7 * u;
-        const endY = target ? Math.max(-18 * u, Math.min(18 * u, target.y - y - 8 * u)) : 4 * u;
+        const endX = target ? Math.max(4 * u, Math.min(s.W - 4 * u, target.x)) - x : 7 * u;
+        const endY = target ? Math.max(4 * u, Math.min(s.H - 4 * u, target.y - 8 * u)) - y : 4 * u;
         const arc = Math.sin(p * Math.PI);
-        letter(ctx, s, -4.5 * u + (endX + 4.5 * u) * p, -2.5 * u + (endY + 2.5 * u) * p - 7.5 * u * arc, 2.8 * u, -0.25 * (1 - p));
+        letter(ctx, s, -4.5 * u + (endX + 4.5 * u) * p, -2.5 * u + (endY + 2.5 * u) * p - Math.max(7.5 * u, Math.abs(endX) * 0.14) * arc, 2.8 * u, -0.25 * (1 - p));
       }
       break;
     }

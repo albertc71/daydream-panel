@@ -158,7 +158,7 @@ export class Daydream implements Stage {
   private lastGround: { x: number; y: number; at: number } | null = null;
   private speakerId: number | null = null;
   private lastSpeaker: Walker | null = null;
-  private discoveryState: { phase: "idle" | "in" | "hold" | "out"; age: number; progress: number; focusGlow: number; target: DiscoveryTarget | null } = { phase: "idle", age: 0, progress: 0, focusGlow: 0, target: null };
+  private discoveryState: { phase: "idle" | "in" | "hold" | "out"; age: number; progress: number; focusGlow: number; targetWalker: Walker | null } = { phase: "idle", age: 0, progress: 0, focusGlow: 0, targetWalker: null };
   private hoverDiscovery = false;
   private reducedMotion = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null : null;
   private audio = new DaydreamAudio();
@@ -365,15 +365,12 @@ export class Daydream implements Stage {
     const resident = d.resident
       ? this.walkers.find((w) => !w.guest && !w.leaving && w.sp.id === d.resident!.speciesId) ?? null
       : null;
-    const target: DiscoveryTarget | null = resident
-      ? { x: resident.x, y: resident.y, speciesId: resident.sp.id, name: resident.name }
-      : null;
     this.discoveryState = {
       phase: reduced ? "hold" : "in",
       age: 0,
       progress: reduced ? 1 : 0,
       focusGlow: fromKeyboard ? 1 : this.hoverDiscovery ? 1 : 0.75,
-      target,
+      targetWalker: resident,
     };
     const [px] = this.fromLayer(d.layer, d.x, d.y);
     this.audio.spot(d.sound, px);
@@ -1463,7 +1460,7 @@ export class Daydream implements Stage {
         st.age = 0;
         if (reduced) {
           st.progress = 0;
-          st.target = null;
+          st.targetWalker = null;
         }
       }
     } else if (st.phase === "out") {
@@ -1473,7 +1470,7 @@ export class Daydream implements Stage {
         st.phase = "idle";
         st.age = 0;
         st.progress = 0;
-        st.target = null;
+        st.targetWalker = null;
       }
     }
   }
@@ -1706,7 +1703,7 @@ export class Daydream implements Stage {
     this.splashes = [];
     this.jumpers = [];
     this.wiggles = [];
-    this.discoveryState = { phase: "idle", age: 0, progress: 0, focusGlow: 0, target: null };
+    this.discoveryState = { phase: "idle", age: 0, progress: 0, focusGlow: 0, targetWalker: null };
     this.hoverDiscovery = false;
   }
 
@@ -1826,7 +1823,13 @@ export class Daydream implements Stage {
     for (const a of s.anims) if (a.layer === layer) a.draw(ctx, t, s);
     if (s.discovery && s.discovery.layer === layer) {
       const glow = Math.max(this.hoverDiscovery ? 1 : 0, this.discoveryState.focusGlow);
-      s.discovery.draw(ctx, s, this.discoveryState.progress, glow, t, this.discoveryState.target);
+      const tw = this.discoveryState.targetWalker;
+      let target: DiscoveryTarget | null = null;
+      if (tw && this.walkers.includes(tw)) {
+        const [tx, ty] = this.toLayer(layer, tw.x, tw.y);
+        target = { x: tx, y: ty, speciesId: tw.sp.id, name: tw.name };
+      }
+      s.discovery.draw(ctx, s, this.discoveryState.progress, glow, t, target);
     }
     drawLayerLights(ctx, s, t, layer);
     for (const sp of this.splashes) {

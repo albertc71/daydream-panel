@@ -461,7 +461,7 @@ const bamboo: PlaceDef = {
       },
     });
 
-    attachDiscovery(s, "bamboo", { x: W * 0.5, y: groundTop - 9 * u, altX: W * 0.34, altY: groundTop - 9 * u });
+    attachDiscovery(s, "bamboo", { x: lx + (lx < W * 0.5 ? 20 : -20) * u, y: s.bandBottom - 3 * u, altX: W * 0.5, altY: s.bandBottom - 3 * u });
     s.drift = L.dark ? "fireflies" : "bamboo";
     s.birds = !L.lamps;
     s.life = ["butterflies", "snail", "owl", "moths", "deer"];
@@ -814,7 +814,7 @@ const lavender: PlaceDef = {
       },
     });
 
-    attachDiscovery(s, "lavender", { x: W * 0.24, y: groundTop - 5 * u, altX: W * 0.76, altY: groundTop - 5 * u });
+    attachDiscovery(s, "lavender", { x: benchX + (benchX < W * 0.5 ? 24 : -24) * u, y: groundTop + 4 * u, altX: W * 0.5, altY: groundTop + 4 * u });
     s.drift = L.dark ? "fireflies" : "lavender";
     s.birds = !L.lamps;
     s.life = ["bees", "butterflies", "balloons", "moths", "bats"];
@@ -1824,7 +1824,7 @@ const jungle: PlaceDef = {
       },
     });
 
-    attachDiscovery(s, "jungle", { x: gx + bdir * 20 * u, y: groundTop - 9 * u, altX: W * 0.5, altY: groundTop - 9 * u });
+    attachDiscovery(s, "jungle", { x: gx + bdir * 24 * u, y: groundTop - 9 * u, altX: W * 0.5, altY: groundTop - 9 * u });
     s.drift = L.dark ? "spores" : "motes";
     s.birds = !L.lamps;
     s.life = ["frogs", "butterflies", "dragonflies", "bats", "snail"];
