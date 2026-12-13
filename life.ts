@@ -242,8 +242,8 @@ class Habitat {
     for (const r of this.ripples) {
       if (r.layer !== layer) continue;
       const p = r.age / 1.1;
-      ctx.strokeStyle = css([235, 245, 255], 0.6 * (1 - p));
-      ctx.lineWidth = 0.5;
+      ctx.strokeStyle = css([240, 248, 255], 0.65 * (1 - p));
+      ctx.lineWidth = 0.55;
       ctx.beginPath();
       ctx.ellipse(r.x, r.y, (1.5 + p * 9) * u * r.k, (0.5 + p * 2.6) * u * r.k, 0, 0, TAU);
       ctx.stroke();
@@ -268,7 +268,15 @@ class Habitat {
     ctx.globalAlpha = 1;
     for (const c of this.all) {
       if (c.layer !== layer) continue;
-      ctx.globalAlpha = c.fadeIn && c.age < 1 ? c.age : 1;
+      const alpha = c.fadeIn && c.age < 1 ? c.age : 1;
+      ctx.globalAlpha = alpha;
+      // Soft contact shadow under grounded critters so silhouettes read cleanly against bright turf or snow.
+      if (c.mode === "walk" || c.mode === "sit" || c.mode === "rest" || c.mode === "graze" || c.mode === "hop") {
+        ctx.fillStyle = css([12, 16, 36], 0.16 * alpha);
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y - 0.2, 3.6 * u * c.k, 1.0 * u * c.k, 0, 0, TAU);
+        ctx.fill();
+      }
       DEFS[c.kind].draw(this, ctx, c);
     }
     ctx.restore();

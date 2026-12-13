@@ -413,6 +413,42 @@ export const BOOK: IdeaBook = {
       "Add a pinch of something by feel, not by measure. What is it?",
       "Tell it as a story for the kitchen table. Where does it begin?",
     ],
+    peg: [
+      "What small odd thing always goes missing right when you need it?",
+      "Fold the messy pile down to two neat stacks. What stays on top?",
+      "Pin one draft in the breeze and let it air out before you judge it.",
+      "What prickly problem gets friendlier once you tuck in and rest a minute?",
+    ],
+    clack: [
+      "If your work arrived in an envelope, what would the stamp show?",
+      "Which message in your queue deserves the fastest tide today?",
+      "Sort the tray into keep, send and reply. What leaves first?",
+      "Who would smile if a small note from you washed ashore unannounced?",
+    ],
+    basil: [
+      "What tiny idea needs warm glass and no rushing to open?",
+      "Balance one simple thing steadily instead of juggling five.",
+      "Water the part of your plan that is already green.",
+      "Where in your day could you sit still like a capybara in a quiet greenhouse?",
+    ],
+    nib: [
+      "Clean your lenses and read the first paragraph again. What jumps out?",
+      "Which bookmark did you leave in an old idea that is ready for another chapter?",
+      "Shelf the distractions and keep only one open book on the table.",
+      "What footnote in your work is actually the best part of the story?",
+    ],
+    pippin: [
+      "Look closer at the basket: which ordinary piece has a face of its own?",
+      "Let the ripe idea fall on its own instead of shaking the whole tree.",
+      "Fan a little breeze over a stuck step and watch what shifts.",
+      "What simple path winds gently instead of racing straight to the fence?",
+    ],
+    skim: [
+      "Glide over the whole map once before choosing where to land.",
+      "Which small lantern on the pier is enough to steer by tonight?",
+      "Curl up the loose tail of one finished job before starting the next.",
+      "What sleepy thought would feel lighter if you ferried it across to tomorrow?",
+    ],
   },
 
   places: {
@@ -535,6 +571,42 @@ export const BOOK: IdeaBook = {
       "Water shaped this stone over ages. What patient force could shape your problem?",
       "Look through the rock arch. What does framing one view leave out?",
       "Call into the canyon and listen. What echoes back from your recent work?",
+    ],
+    laundry: [
+      "Where do clouds hang their washing?",
+      "Hang your loudest worry on the line and see how small it looks in the sun.",
+      "What comes back softer after one gentle spin instead of a hard scrub?",
+      "Match one stray pair in your work before opening a fresh basket.",
+    ],
+    post: [
+      "What would you send by paper boat?",
+      "Raise the little red flag: what is ready to be picked up and shared?",
+      "Wait for the tide to bring an answer instead of chasing it out to sea.",
+      "Write a postcard-sized version of your plan that fits in one hand.",
+    ],
+    glass: [
+      "Keep the cold wind outside while a fragile new idea finds its roots.",
+      "Which bud in your work is almost ready to open on its own?",
+      "Warm panes turn gray weather cozy. What quiet shelter helps you think?",
+      "Five small pots in a row: which one needs sunlight first today?",
+    ],
+    books: [
+      "Snow outside, warm shelves within. What cozy corner of your work invites you in?",
+      "If your project were a thin book on a snowy shelf, what would its spine say?",
+      "Open to a random page and fix just the one line your eye lands on.",
+      "What story in your backlog keeps rustling its pages to be read?",
+    ],
+    pear: [
+      "Follow the winding orchard path without checking the clock.",
+      "Which golden hour of your day brings your best quiet ideas?",
+      "Pick one sweet result within easy reach instead of the highest branch.",
+      "What looks better in a small basket than in a giant warehouse?",
+    ],
+    ferry: [
+      "Ring the pier bell once and see who turns up for the crossing.",
+      "What would you bring along on the last calm ferry of the night?",
+      "Lanterns double on still water. Which small sign makes your work easier to spot?",
+      "Let three sleepy tasks ride home together instead of making three trips.",
     ],
   },
 
@@ -827,6 +899,24 @@ export const BOOK: IdeaBook = {
     startrain: [
       "A little train rides the stars. Which ordinary idea could you take somewhere impossible?",
       "Each star is a stop. What would the stops be on your project's journey?",
+    ],
+    "fig-crumb-umbrella": [
+      "What would you tuck under a leaf to keep it dry?",
+      "Who could use a very small umbrella?",
+      "How would rain sound on a roof made of petals?",
+      "When two friends share shelter, what small kindness covers the last bit of tail?",
+    ],
+    "fig-crumb-hat": [
+      "What would you make from one fallen petal?",
+      "If a hat could smell like spring, what would it smell like?",
+      "Who would you invite to a picnic for two?",
+      "What tiny gift fits better when it lands by chance?",
+    ],
+    "fig-crumb-snow": [
+      "What tiny detail makes a snow sculpture look like you?",
+      "What should we name our snowy friend?",
+      "Where would you leave a trail of tiny footprints?",
+      "What matching scarf or small touch turns a rough sketch into a friend?",
     ],
   },
 };

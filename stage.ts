@@ -31,6 +31,8 @@ export type Stage = {
   readonly walkers: Walker[];
   /** Seconds since the scene began to move. */
   readonly time: number;
+  /** True when the system prefers reduced motion. */
+  readonly prefersReducedMotion: boolean;
   burst: (x: number, y: number, count: number, options?: BurstOptions) => void;
   /** The calm walkers turn to x and react with a bubble. */
   lookAt: (x: number, kind?: BubbleKind) => void;
@@ -38,6 +40,8 @@ export type Stage = {
   join: (options: { species?: string; shiny?: boolean; side?: 1 | -1; x?: number; guest?: boolean }) => Walker;
   /** Someone shares an idea; `topic` is the surprise's id, so the idea can be about it. */
   spark: (walker: Walker | null, lead?: string, topic?: string) => void;
+  /** A visiting character (Fig or Crumb) shares an idea and stays the speaker for Another idea. */
+  visitorSpark: (lead: string, topic: string, x: number, y: number) => void;
   grow: (x: number, y: number) => void;
   gust: (wind: number) => void;
   /** Drops a treat at x on the ground; walkers nearby come to eat it. */

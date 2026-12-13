@@ -70,6 +70,8 @@ export type Walker = {
   umbrellaColor: number;
   /** Seconds left of the idea it is sharing, so it stays put while it talks. */
   speaking: number;
+  /** Subtle head/body tilt during chat, answered by the partner's blink. */
+  chatTilt: number;
 };
 
 let nextId = 1;
@@ -120,6 +122,7 @@ export function makeWalker(scene: Scene, options: { species?: string; shiny?: bo
     umbrella: 0,
     umbrellaColor: pick(rand, UMBRELLAS),
     speaking: 0,
+    chatTilt: 0,
   };
 }
 
@@ -185,12 +188,18 @@ export function drawWalker(ctx: CanvasRenderingContext2D, w: Walker, s: Scene, t
   const k = scaleOf(w, s);
   const dancing = w.state === "dance";
   const sleeping = w.state === "sleep";
-  const bounce = dancing ? Math.abs(Math.sin(t * 7 + w.id)) * 2.4 * k : 0;
+  const reacting = w.state === "react";
+  const bounce = dancing ? Math.abs(Math.sin(t * 7 + w.id)) * 2.4 * k : reacting ? Math.abs(Math.sin(t * 9 + w.id)) * 1.4 * k : 0;
   const air = w.z + w.lift + bounce;
   const shrink = 1 / (1 + air / (18 * s.u));
-  ctx.fillStyle = css([10, 14, 30], 0.2 * shrink);
+  // Soft two-tier contact shadow keeps characters grounded across bright and dark scenes.
+  ctx.fillStyle = css([10, 14, 30], 0.14 * shrink);
   ctx.beginPath();
-  ctx.ellipse(w.x, w.y - 0.4, 8 * k * shrink, 2 * k * shrink, 0, 0, TAU);
+  ctx.ellipse(w.x, w.y - 0.3, 8.8 * k * shrink, 2.3 * k * shrink, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = css([10, 14, 30], 0.22 * shrink);
+  ctx.beginPath();
+  ctx.ellipse(w.x, w.y - 0.4, 6.2 * k * shrink, 1.5 * k * shrink, 0, 0, TAU);
   ctx.fill();
   const cy = w.y - air - w.sp.height * k * 0.45;
   if (w.flash > 0 || w.shiny) {
@@ -203,7 +212,7 @@ export function drawWalker(ctx: CanvasRenderingContext2D, w: Walker, s: Scene, t
   }
   ctx.save();
   ctx.translate(w.x, w.y - air);
-  const sway = dancing ? Math.sin(t * 3.5 + w.id) * 0.22 : 0;
+  const sway = dancing ? Math.sin(t * 3.5 + w.id) * 0.22 : reacting ? Math.sin(t * 7 + w.id) * 0.08 : w.chatTilt;
   const spin = w.spin + sway;
   if (spin) {
     ctx.translate(0, -w.sp.height * k * 0.45);
@@ -226,6 +235,7 @@ export function drawWalker(ctx: CanvasRenderingContext2D, w: Walker, s: Scene, t
     sit: w.state === "sit" || sleeping,
     dance: dancing,
     sleep: sleeping,
+    react: reacting,
     t: t + w.id,
   });
   ctx.restore();

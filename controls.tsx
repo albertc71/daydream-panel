@@ -1,7 +1,7 @@
 import type { PanelKeys } from "@infinitary/contracts";
 import { IconButton } from "@infinitary/ui";
 import type { ReactNode } from "react";
-import { type Daydream, SCENE_KEYS, type Spark } from "./engine";
+import { type CaptionMotif, type Daydream, SCENE_KEYS, type Spark } from "./engine";
 
 /** Every control is 28 px, the rail's row height, on the rail and in full screen alike. */
 const SIZE = 28;
@@ -157,6 +157,39 @@ export function IdeaTools({ engine, keys, spark, draft }: IdeaAct) {
         </Icon>
       </IconButton>
     </span>
+  );
+}
+
+/** A small weather-or-place motif drawn beside every scene caption. */
+export function CaptionMotifIcon({ motif }: { motif: CaptionMotif }) {
+  return (
+    <svg className="daydream-motif" data-motif={motif} viewBox="-9 -9 18 18" aria-hidden="true">
+      {motif === "rain" ? (
+        <path d="M-6 4Q-10-6 7-7Q9 7-3 6L3-2L-5 6L-7.5 8" fill="currentColor" />
+      ) : motif === "snow" ? (
+        <path d="M0-7.5V7.5M-6.5-3.8L6.5 3.8M-6.5 3.8L6.5-3.8M-2.8-5.6L0-3.5L2.8-5.6M-2.8 5.6L0 3.5L2.8 5.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      ) : motif === "flower" ? (
+        <>
+          <circle cx="0" cy="-4.2" r="2.7" fill="currentColor" />
+          <circle cx="4" cy="-1.3" r="2.7" fill="currentColor" />
+          <circle cx="2.5" cy="3.4" r="2.7" fill="currentColor" />
+          <circle cx="-2.5" cy="3.4" r="2.7" fill="currentColor" />
+          <circle cx="-4" cy="-1.3" r="2.7" fill="currentColor" />
+          <circle cx="0" cy="0" r="2.3" fill="#ffce65" />
+        </>
+      ) : motif === "moon" ? (
+        <path d="M2.5-6.5A6.8 6.8 0 1 0 6.8 3.2A5.2 5.2 0 1 1 2.5-6.5Z" fill="currentColor" />
+      ) : motif === "star" ? (
+        <path d="M0-7.5Q1.2-1.2 7.5 0Q1.2 1.2 0 7.5Q-1.2 1.2-7.5 0Q-1.2-1.2 0-7.5Z" fill="currentColor" />
+      ) : motif === "cloud" ? (
+        <path d="M-5.5 4.2H5A3.2 3.2 0 0 0 5.3-2.2A4.4 4.4 0 0 0-3-3.4A3.6 3.6 0 0 0-5.5 4.2Z" fill="currentColor" />
+      ) : (
+        <>
+          <circle cx="0" cy="0" r="3.8" fill="currentColor" />
+          <path d="M0-7.4V-5.4M0 5.4V7.4M-7.4 0H-5.4M5.4 0H7.4M-5.2-5.2L-3.8-3.8M3.8 3.8L5.2 5.2M5.2-5.2L3.8-3.8M-3.8 3.8L-5.2 5.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
   );
 }
 

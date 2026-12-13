@@ -1,6 +1,6 @@
 import type { PanelProps } from "@infinitary/contracts";
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
-import { AudioButtons, IdeaTools, SceneButtons, sceneKey } from "../controls";
+import { AudioButtons, CaptionMotifIcon, IdeaTools, SceneButtons, sceneKey } from "../controls";
 import styles from "../daydream.css";
 import { type Caption, Daydream, type SceneSpec, type Spark } from "../engine";
 import { useAudio, useCommands, watchSize } from "../view";
@@ -22,7 +22,7 @@ export default function Stage({ store, point, keys }: PanelProps) {
 
   const { connect, musicOn, soundOn, toggleMusic, toggleSound } = useAudio(store, engineRef);
   const { run, attach } = useCommands(store);
-  const [caption, setCaption] = useState<Caption>({ text: "", tone: "scene" });
+  const [caption, setCaption] = useState<Caption>({ text: "", tone: "scene", motif: "sun" });
   const [spark, setSpark] = useState<Spark | null>(null);
   const [label, setLabel] = useState("A small animated scene");
   const [cursor, setCursor] = useState("default");
@@ -166,9 +166,12 @@ export default function Stage({ store, point, keys }: PanelProps) {
         />
       </div>
       <div className="daydream-stage-words">
-        <span className="daydream-caption-text" data-tone={caption.tone} aria-live="polite" title={caption.text}>
-          {caption.text}
-        </span>
+        <div className="daydream-stage-caption">
+          <CaptionMotifIcon motif={caption.motif} />
+          <span className="daydream-caption-text" data-tone={caption.tone} aria-live="polite" title={caption.text}>
+            {caption.text}
+          </span>
+        </div>
         {spark ? (
           <div className="daydream-spark-row">
             <p className="daydream-spark" aria-live="polite">
