@@ -244,7 +244,9 @@ export type Scene = {
   groundTop: number;
   bandTop: number;
   bandBottom: number;
-  layers: { sky: HTMLCanvasElement; far: HTMLCanvasElement; mid: HTMLCanvasElement; near: HTMLCanvasElement; front: HTMLCanvasElement };
+  layers: Record<LayerName, HTMLCanvasElement>;
+  /** First stored row in full-frame device pixels. The sky always keeps the full grid. */
+  layerTop: Record<LayerName, number>;
   clouds: Cloud[];
   celestial: { x: number; y: number; r: number; kind: "sun" | "moon" };
   twinkles: Twinkle[];
@@ -282,14 +284,57 @@ export const isDark = (s: Scene) => s.light.dark;
 export const isLightSky = (s: Scene) => !s.light.dark && !s.light.lamps;
 export const isWet = (s: Scene) => s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm";
 
-function canvas(W: number, H: number, dpr: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+type Band = [top: number, bottom: number];
+
+/** Static paint only, in scene coordinates. Unlisted layers get the whole frame; moving art is drawn separately. */
+function paintBands(kind: Kind, H: number, u: number, horizon: number, ground: number): Partial<Record<LayerName, Band | false>> {
+  // cornerBranch starts at most a tenth of the way down and extends another 15 units including leaves.
+  const branch: Band = [0, H * 0.1 + 17 * u];
+  const tufts: Band = [H - 25 * u, H];
+  switch (kind) {
+    case "square":
+      // Dome, weathervane to house foundations, cafe roof, street lamp.
+      return { far: [horizon - 30 * u, H], mid: [H - 170 * u, ground + 6 * u], near: [ground - 84 * u, H], front: [H - 64 * u, H] };
+    case "sakura":
+      return { far: [horizon - 54 * u, H], mid: [ground - 16 * u, H], near: [horizon - 61 * u, H], front: branch };
+    case "lake":
+      // The firs and their reflection share the middle layer; the dock lamp rises above the near shore.
+      return { far: [horizon - 63 * u, H], mid: [horizon - 55 * u, ground + 5 * u + 1], near: [ground - 23 * u, H], front: [0, H * 0.08 + 34 * u] };
+    case "seaside":
+      return { far: [horizon - 8 * u, ground + 4], mid: [horizon - 60 * u, H], near: [ground - 11 * u, H], front: [H - 54 * u, H] };
+    case "rooftops":
+      return { far: [horizon - 67 * u, horizon + 36], mid: [ground - 62 * u, ground + 6], near: [ground - 26 * u, H], front: [H - 145 * u, H] };
+    case "meadow":
+      return { far: [horizon - 11 * u, H], mid: [horizon - 48 * u, H], near: [ground - 12 * u - 4, H], front: tufts };
+    case "shrine":
+      return { far: [horizon - 26 * u, H], mid: [ground - 58 * u, H], near: [ground - 62 * u, H], front: tufts };
+    case "snow":
+      return { far: [horizon - 32 * u, H], mid: [ground - 40 * u, H], near: [ground - 18 * u, H], front: branch };
+    case "autumn":
+      return { far: [horizon - 49 * u, H], mid: [horizon - 19 * u, H], near: [horizon - 41 * u, H], front: branch };
+    case "desert":
+      return { far: [horizon - 20 * u, H], front: [H - 25 * u, H] };
+    case "station": return { front: [H - 62 * u, H] };
+    case "observatory": return { front: tufts };
+    case "isles":
+    case "lavender":
+    case "jungle": return { front: false };
+    default: return {};
+  }
+}
+
+function canvas(W: number, H: number, dpr: number, band?: Band | false): [HTMLCanvasElement, CanvasRenderingContext2D, number] {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(W * dpr));
-  c.height = Math.max(1, Math.round(H * dpr));
+  const height = Math.max(1, Math.round(H * dpr));
+  const dy = height / H;
+  // Round outwards with room for antialiasing. Translating by whole rows keeps fractional scales and the last row intact.
+  const first = band ? Math.max(0, Math.floor(band[0] * dy) - 2) : 0;
+  const end = band ? Math.min(height, Math.ceil(band[1] * dy) + 2) : height;
+  c.height = band === false ? 0 : Math.max(1, end - first);
   const ctx = c.getContext("2d") as CanvasRenderingContext2D;
-  // Each axis maps the whole size onto whole pixels, so a fill to the bottom or right edge covers the last pixel row.
-  ctx.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
-  return [c, ctx];
+  ctx.setTransform(c.width / W, 0, 0, dy, 0, -first);
+  return [c, ctx, first];
 }
 
 export type SceneSpec = { kind: Kind; hour: Hour; weather: Weather; seed: number };
@@ -333,10 +378,11 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
   const tint = (c: RGB, k = 1) => mix(c, light.ambient, light.amount * k);
   const celestial = placeCelestial(r, light, W, H, horizon, u);
   const [sky, skyCtx] = canvas(W, H, dpr);
-  const [far, farCtx] = canvas(W, H, dpr);
-  const [mid, midCtx] = canvas(W, H, dpr);
-  const [near, nearCtx] = canvas(W, H, dpr);
-  const [front, frontCtx] = canvas(W, H, dpr);
+  const bands = paintBands(def.kind, H, u, horizon, groundTop);
+  const [far, farCtx, farTop] = canvas(W, H, dpr, bands.far);
+  const [mid, midCtx, midTop] = canvas(W, H, dpr, bands.mid);
+  const [near, nearCtx, nearTop] = canvas(W, H, dpr, bands.near);
+  const [front, frontCtx, frontTop] = canvas(W, H, dpr, bands.front);
   const scene: Scene = {
     kind,
     hour,
@@ -359,6 +405,7 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
     bandTop: Math.round(y(0.83)),
     bandBottom: Math.round(y(0.95)),
     layers: { sky, far, mid, near, front },
+    layerTop: { sky: 0, far: farTop, mid: midTop, near: nearTop, front: frontTop },
     clouds: [],
     celestial,
     twinkles: [],
