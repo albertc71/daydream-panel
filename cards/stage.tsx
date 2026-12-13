@@ -3,7 +3,7 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } fr
 import { AudioButtons, IdeaTools, SceneButtons, sceneKey } from "../controls";
 import styles from "../daydream.css";
 import { type Caption, Daydream, type SceneSpec, type Spark } from "../engine";
-import { useAudio, useCommands } from "../view";
+import { useAudio, useCommands, watchSize } from "../view";
 import { SCENE_KEY, STAGE_KEY } from "../one-scene";
 import { MAX_SCENE_WIDTH, sceneOf } from "../scene-spec";
 
@@ -74,14 +74,13 @@ export default function Stage({ store, point, keys }: PanelProps) {
     });
     void store.set(STAGE_KEY, { shown: true, at: Date.now() }).catch(() => {});
     void read();
-    const resize = new ResizeObserver(fitSoon);
-    resize.observe(frame);
+    const stopResize = watchSize(frame, () => !!engineRef.current, fitSoon);
     document.addEventListener("visibilitychange", visibility);
     canvas.focus({ preventScroll: true });
     return () => {
       alive = false;
       unsubscribe();
-      resize.disconnect();
+      stopResize();
       cancelAnimationFrame(fitFrame);
       document.removeEventListener("visibilitychange", visibility);
       attach(null);
@@ -90,26 +89,41 @@ export default function Stage({ store, point, keys }: PanelProps) {
     };
   }, [store]);
 
-  // Moving while already awake only changes the deadline, not the React tree.
+  // A stream of pointer moves extends one deadline rather than replacing a timer on every event.
+  const deadline = useRef(0);
   const rest = useRef(0);
+  const sleepBar = () => {
+    const remaining = deadline.current - performance.now();
+    if (remaining > 0) {
+      rest.current = window.setTimeout(sleepBar, Math.ceil(remaining));
+      return;
+    }
+    rest.current = 0;
+    const bar = barRef.current;
+    if (bar && !bar.contains(document.activeElement)) bar.setAttribute("data-asleep", "");
+  };
   const wakeBar = () => {
     const bar = barRef.current;
     if (!bar) return;
     if (bar.hasAttribute("data-asleep")) bar.removeAttribute("data-asleep");
-    clearTimeout(rest.current);
-    rest.current = window.setTimeout(() => {
-      if (!bar.contains(document.activeElement)) bar.setAttribute("data-asleep", "");
-    }, BAR_REST_MS);
+    deadline.current = performance.now() + BAR_REST_MS;
+    if (!rest.current) rest.current = window.setTimeout(sleepBar, BAR_REST_MS);
   };
   useEffect(() => {
     wakeBar();
-    return () => clearTimeout(rest.current);
+    return () => {
+      clearTimeout(rest.current);
+      rest.current = 0;
+    };
   }, []);
 
   const at = (event: PointerEvent<HTMLCanvasElement>): [number, number] => {
     const box = event.currentTarget.getBoundingClientRect();
-    const k = (engineRef.current?.width ?? box.width) / Math.max(1, box.width);
-    return [(event.clientX - box.left) * k, (event.clientY - box.top) * k];
+    // The frame can change shape while its last bitmap is still on screen.
+    const view = engineRef.current;
+    const kx = (view?.width ?? box.width) / Math.max(1, box.width);
+    const ky = (view?.height ?? box.height) / Math.max(1, box.height);
+    return [(event.clientX - box.left) * kx, (event.clientY - box.top) * ky];
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {

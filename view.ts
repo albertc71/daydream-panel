@@ -4,6 +4,27 @@ import type { Daydream } from "./engine";
 
 type Store = PanelProps["store"];
 
+/** Start promptly, then wait for a short lull in a drag. Long drags still get periodic fresh pictures. */
+export function watchSize(frame: HTMLElement, ready: () => boolean, fitSoon: () => void) {
+  let timer = 0;
+  let started = 0;
+  const observer = new ResizeObserver(() => {
+    if (!ready()) return fitSoon();
+    const now = performance.now();
+    if (!timer) started = now;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      timer = 0;
+      fitSoon();
+    }, Math.min(75, Math.max(0, started + 200 - now)));
+  });
+  observer.observe(frame);
+  return () => {
+    observer.disconnect();
+    clearTimeout(timer);
+  };
+}
+
 /** A notification or a local edit supersedes any older read, even before React commits the edit. */
 export function useChoice<T extends string | boolean>(store: Store, key: string, fallback: T, parse: (value: StoreValue | undefined) => T | undefined) {
   const [value, setValue] = useState<T>();

@@ -2,7 +2,7 @@
 // town, an alpine lake, a lantern market and a tea garden.
 
 import { type RGB, TAU, css, darken, lighten, mix, rgb } from "./color";
-import { type Ctx, type Paint, canopy, circle, cornerBranch, cornerTufts, ground, lamp, shadeOf, trunk, vgrad } from "./paint-kit";
+import { type Ctx, type Paint, canopy, circle, cornerBranch, cornerTufts, ground, lamp, layerOf, shadeOf, trunk, vgrad } from "./paint-kit";
 import { type Rng, chance, pick, range, seeded } from "./rng";
 import type { LayerName, PlaceDef, Scene } from "./world";
 
@@ -15,21 +15,29 @@ import type { LayerName, PlaceDef, Scene } from "./world";
  */
 const placeRng = (s: Scene): Rng => seeded((Math.imul(s.seed | 0, 0x2c1b3c6d) ^ 0x5bd1e995) >>> 0);
 
-/** A copy of what a layer holds so far, to mirror into water below it. */
-function snapshot(ctx: Ctx): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = ctx.canvas.width;
-  c.height = ctx.canvas.height;
-  (c.getContext("2d") as Ctx).drawImage(ctx.canvas, 0, 0);
-  return c;
+/** Save only the strip reflected into the water, before the painter covers it. */
+function snapshot(ctx: Ctx, s: Scene, axis: number) {
+  const d = s.layers.sky.height / s.H;
+  const bottom = s.groundTop + 2 * s.u;
+  const origin = s.layerTop[layerOf(ctx)];
+  // The last one-unit ripple can cross bottom. Keep two extra pixels for fractional sampling.
+  const first = Math.max(origin, Math.floor((2 * axis - bottom - 1) * d) - 2);
+  const end = Math.min(origin + ctx.canvas.height, Math.ceil(axis * d) + 2);
+  if (end <= first) return null;
+  const img = document.createElement("canvas");
+  img.width = ctx.canvas.width;
+  img.height = end - first;
+  (img.getContext("2d") as Ctx).drawImage(ctx.canvas, 0, first - origin, img.width, img.height, 0, 0, img.width, img.height);
+  return { img, first, d, axis, bottom };
 }
 
 /**
  * Mirrors what lies above `axis` into the band from `top` to `bottom` under it,
  * one thin strip at a time, each nudged sideways so the reflection ripples.
  */
-function mirror(dst: Ctx, src: HTMLCanvasElement, s: Scene, axis: number, top: number, bottom: number, alpha: number, wobble: number, phase: number) {
-  const d = src.height / s.H;
+function mirror(dst: Ctx, src: ReturnType<typeof snapshot>, s: Scene, top: number, alpha: number, wobble: number, phase: number) {
+  if (!src) return;
+  const { img, first, d, axis, bottom } = src;
   dst.save();
   dst.globalAlpha = alpha;
   for (let y = top; y < bottom; y += 1) {
@@ -39,9 +47,10 @@ function mirror(dst: Ctx, src: HTMLCanvasElement, s: Scene, axis: number, top: n
     // Bands a little over a unit tall slide as one, as calm water breaks a reflection.
     const band = Math.floor((y - axis) / (1.3 * s.u));
     const dx = (Math.sin(band * 2.3 + phase) * 0.7 + Math.sin(band * 0.61 + phase * 2) * 0.3) * wobble * (0.35 + k);
-    dst.drawImage(src, 0, sy * d, src.width, d, dx, y, s.W, 1);
+    dst.drawImage(img, 0, sy * d - first, img.width, d, dx, y, s.W, 1);
   }
   dst.restore();
+  img.width = 0;
 }
 
 /** Short broken dashes under a light, as its reflection trembles on the water. */
@@ -372,12 +381,12 @@ const canal: PlaceDef = {
     }
 
     // The canal: sky-coloured water holding the houses upside down, rippling a little.
-    const src = snapshot(mid);
+    const src = snapshot(mid, s, wy);
     const water = new Path2D();
     water.rect(-6, wy, W + 12, H - wy);
     mid.fillStyle = vgrad(mid, wy, groundTop, mix(shadeOf(s, 0x3a6a72, 0.7), L.mid, 0.3), mix(shadeOf(s, 0x24484e, 0.85), L.top, 0.2));
     mid.fill(water);
-    mirror(mid, src, s, wy, wy, groundTop + 2 * u, 0.5, 1.1 * u, r() * TAU);
+    mirror(mid, src, s, wy, 0.5, 1.1 * u, r() * TAU);
     mid.fillStyle = vgrad(mid, wy, groundTop, shadeOf(s, 0x24505a, 0.72), shadeOf(s, 0x1a3c44, 0.85));
     mid.globalAlpha = 0.34;
     mid.fill(water);
@@ -775,10 +784,10 @@ const lake: PlaceDef = {
     }
 
     // The lake: the sky and the peaks held upside down in still water.
-    const srcFar = snapshot(far);
+    const srcFar = snapshot(far, s, ys);
     far.fillStyle = vgrad(far, ys, groundTop, mix(L.horizon, shadeOf(s, 0x4a7a8a, 0.4), 0.45), mix(L.top, shadeOf(s, 0x1a3a4a, 0.8), 0.5));
     far.fillRect(-6, ys, W + 12, H - ys);
-    mirror(far, srcFar, s, ys, ys, groundTop + 2 * u, 0.72, 0.35 * u, r() * TAU);
+    mirror(far, srcFar, s, ys, 0.72, 0.35 * u, r() * TAU);
     far.fillStyle = vgrad(far, ys, groundTop, shadeOf(s, 0x3a6070, 0.4), shadeOf(s, 0x1a3444, 0.8));
     far.globalAlpha = 0.22;
     far.fillRect(-6, ys, W + 12, H - ys);
@@ -909,12 +918,12 @@ const lake: PlaceDef = {
       fir(mid, s, x, ym - 5 * u, range(r, 22, 32) * u * (1 - i * 0.15), 0.7, true);
     }
     // The point and its firs mirrored below, and the cabin's light on the water.
-    const srcMid = snapshot(mid);
+    const srcMid = snapshot(mid, s, ym);
     mid.save();
     mid.beginPath();
     mid.rect(-6, ym + 0.4 * u, W + 12, H);
     mid.clip();
-    mirror(mid, srcMid, s, ym, ym + 0.4 * u, groundTop + 2 * u, 0.42, 0.3 * u, r() * TAU);
+    mirror(mid, srcMid, s, ym + 0.4 * u, 0.42, 0.3 * u, r() * TAU);
     mid.restore();
     if (L.windows) lightColumn(mid, s, lr, winX, 2 * ym - winY, Math.min(groundTop, 2 * ym - winY + 8 * u), rgb(0xffd890), 3 * u, 0.5);
 
@@ -1865,12 +1874,12 @@ const garden: PlaceDef = {
     pond.lineTo(pl, groundTop - 4 * u);
     pond.quadraticCurveTo(pl - 2 * u, py0 + 2 * u, pl + 6 * u, py0);
     pond.closePath();
-    const src = snapshot(mid);
+    const src = snapshot(mid, s, py0);
     mid.save();
     mid.clip(pond);
     mid.fillStyle = vgrad(mid, py0, groundTop, mix(shadeOf(s, 0x3a6a6a, 0.7), L.mid, 0.25), mix(shadeOf(s, 0x1e4044, 0.8), L.top, 0.15));
     mid.fillRect(pl - 4 * u, py0 - 4 * u, pr - pl + 8 * u, H);
-    mirror(mid, src, s, py0, py0, groundTop + 2 * u, 0.4, 0.5 * u, r() * TAU);
+    mirror(mid, src, s, py0, 0.4, 0.5 * u, r() * TAU);
     mid.fillStyle = css(shadeOf(s, 0x1e4a4a, 0.75), 0.25);
     mid.fillRect(pl - 4 * u, py0 - 4 * u, pr - pl + 8 * u, H);
     mid.fillStyle = css(lighten(L.horizon, 0.25), 0.25);

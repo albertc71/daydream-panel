@@ -52,6 +52,7 @@ export const SCENE_KEYS: ReadonlyMap<string, string> = new Map([
   ["ArrowLeft", "pan"], ["ArrowRight", "pan"],
 ]);
 
+const HIT_ORDER: readonly LayerName[] = ["front", "near", "mid", "far"];
 const FRAME = 1000 / 30;
 const SURPRISE_FIRST = [35, 70];
 const SURPRISE_EVERY = [150, 330];
@@ -191,6 +192,10 @@ export class Daydream implements Stage {
     return this.W;
   }
 
+  get height() {
+    return this.H;
+  }
+
   /** The logical scene can be ahead of the last painted frame while paused. */
   get current() {
     return this.deferred?.scene ?? this.scene;
@@ -251,7 +256,10 @@ export class Daydream implements Stage {
   /** A new width and shape at once, such as on entering full screen: painted again only once. */
   reshape(width: number, aspect: number) {
     const W = Math.max(120, Math.round(width));
-    if (W === this.W && Math.abs(aspect - this.aspect) < 0.001) return;
+    if (W === this.W && Math.round(W * aspect) === this.H) {
+      this.aspect = this.scene.aspect = aspect;
+      return;
+    }
     this.rebuild(W, aspect);
   }
 
@@ -1362,11 +1370,14 @@ export class Daydream implements Stage {
 
   private spotAt(x: number, y: number): Spot | null {
     const s = this.scene;
-    const order: LayerName[] = ["front", "near", "mid", "far"];
-    for (const L of order) {
+    for (const L of HIT_ORDER) {
       const [lx, ly] = this.toLayer(L, x, y);
-      const hit = s.spots.filter((sp) => (sp.layer ?? "near") === L && Math.abs(lx - sp.x) <= sp.w / 2 + 2 && Math.abs(ly - sp.y) <= sp.h / 2 + 2);
-      if (hit.length) return hit.sort((a, b) => a.w * a.h - b.w * b.h)[0];
+      let hit: Spot | null = null;
+      for (const sp of s.spots) {
+        if ((sp.layer ?? "near") !== L || Math.abs(lx - sp.x) > sp.w / 2 + 2 || Math.abs(ly - sp.y) > sp.h / 2 + 2) continue;
+        if (!hit || sp.w * sp.h < hit.w * hit.h) hit = sp;
+      }
+      if (hit) return hit;
     }
     return null;
   }
@@ -1487,14 +1498,14 @@ export class Daydream implements Stage {
   }
 
   private walkerAt(x: number, y: number) {
-    const s = this.scene;
-    const sorted = [...this.walkers].filter((w) => w.state !== "beamed").sort((a, b) => b.y - a.y);
-    return (
-      sorted.find((w) => {
-        const box = hitBox(w, s);
-        return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-      }) ?? null
-    );
+    let hit: Walker | null = null;
+    for (const w of this.walkers) {
+      // Prefer the closest lane, keeping the first walker when two share it.
+      if (w.state === "beamed" || (hit && w.y <= hit.y)) continue;
+      const box = hitBox(w, this.scene);
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) hit = w;
+    }
+    return hit;
   }
 
   // --- surprises -----------------------------------------------------------------------------
@@ -1664,7 +1675,9 @@ export class Daydream implements Stage {
   private enter(ctx: CanvasRenderingContext2D, layer: LayerName) {
     const { k, off, cx } = this.placeOf(layer);
     const [dx, dy] = this.pixels();
-    ctx.setTransform(dx * k, 0, 0, dy, dx * (cx - cx * k + off), 0);
+    const left = cx - cx * k + off;
+    ctx.setTransform(dx * k, 0, 0, dy, dx * left, 0);
+    return { k, left };
   }
 
   // --- drawing -------------------------------------------------------------------------------
@@ -1686,17 +1699,19 @@ export class Daydream implements Stage {
   private drawLayer(ctx: CanvasRenderingContext2D, layer: LayerName, t: number) {
     const s = this.scene;
     this.enter(ctx, layer);
-    ctx.drawImage(s.layers[layer], 0, 0, s.W, s.H);
+    const img = s.layers[layer];
+    const top = s.layerTop[layer];
+    const [px, py] = this.pixels();
+    if (img.height) ctx.drawImage(img, 0, top / py, s.W, img.height / py);
     for (const wg of this.wiggles) {
-      if ((wg.spot.layer ?? "near") !== layer) continue;
+      if (!img.height || (wg.spot.layer ?? "near") !== layer) continue;
       const sp = wg.spot;
       const a = 1 - wg.age / 0.7;
       const dx = Math.sin(wg.age * 38) * 1.3 * s.u * a;
-      const [px, py] = this.pixels();
       const x0 = sp.x - sp.w / 2;
       const y0 = sp.y - sp.h / 2;
       ctx.globalAlpha = 0.75 * a;
-      ctx.drawImage(s.layers[layer], x0 * px, y0 * py, sp.w * px, sp.h * py, x0 + dx, y0, sp.w, sp.h);
+      ctx.drawImage(img, x0 * px, y0 * py - top, sp.w * px, sp.h * py, x0 + dx, y0, sp.w, sp.h);
       ctx.globalAlpha = 1;
     }
     for (const a of s.anims) if (a.layer === layer) a.draw(ctx, t, s);
@@ -1746,12 +1761,14 @@ export class Daydream implements Stage {
     ctx.clearRect(0, 0, s.W, s.H);
 
     // The sky and what moves in it.
-    this.enter(ctx, "sky");
+    const sky = this.enter(ctx, "sky");
     ctx.drawImage(s.layers.sky, 0, 0, s.W, s.H);
     drawTwinkles(ctx, s, t);
     this.weather.drawSky(ctx, t);
     for (const c of s.clouds) {
-      const raining = this.rains.some((r) => r.cloud === c && r.left > 0);
+      // Test the shifted sky, not the unscaled scene: parallax and shake can bring a cloud back into view.
+      if (c.y + c.h < -1 || c.y > s.H + 1 || (c.x + c.w) * sky.k + sky.left < -1 || c.x * sky.k + sky.left > s.W + 1) continue;
+      const raining = this.rains.length && this.rains.some((r) => r.cloud === c && r.left > 0);
       if (raining) ctx.filter = "brightness(0.72) saturate(0.7)";
       ctx.drawImage(c.img, c.x, c.y, c.w, c.h);
       if (raining) ctx.filter = "none";

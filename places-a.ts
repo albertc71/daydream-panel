@@ -1079,12 +1079,12 @@ const desert: PlaceDef = {
         layer: "far",
         draw(c, t) {
           const img = s.layers.far;
-          const d = img.height / s.H;
+          const d = s.layers.sky.height / s.H;
           const rowH = 1.5 * u;
           c.globalAlpha = 0.45;
           for (let y = horizon - 10 * u; y < horizon + 10 * u; y += rowH) {
             const off = Math.sin(t * 2.6 + y * 0.7) * 0.45 * u * strength;
-            c.drawImage(img, 0, y * d, img.width, rowH * d, off, y, s.W, rowH);
+            c.drawImage(img, 0, y * d - s.layerTop.far, img.width, rowH * d, off, y, s.W, rowH);
           }
           c.globalAlpha = 1;
           c.fillStyle = css(mirage, (0.18 + 0.08 * Math.sin(t * 1.7)) * strength);

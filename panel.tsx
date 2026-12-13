@@ -5,7 +5,7 @@ import { AudioButtons, FullScreenButton, IdeaTools, NewSceneButton, SceneButtons
 import styles from "./daydream.css";
 import { type Caption, Daydream, type SceneSpec, type Spark } from "./engine";
 import { SCENE_KEY, STAGE_CARD, watchStage } from "./one-scene";
-import { useAudio, useChoice, useCommands } from "./view";
+import { useAudio, useChoice, useCommands, watchSize } from "./view";
 import { MAX_SCENE_WIDTH, sameScene, sceneOf } from "./scene-spec";
 
 /** The shapes the captain can give the panel, from the menu or the Switch layout command. */
@@ -123,8 +123,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
       }
     });
     fitSoon();
-    const resize = new ResizeObserver(fitSoon);
-    resize.observe(frame);
+    const stopResize = watchSize(frame, () => !!engineRef.current, fitSoon);
     const seen = new IntersectionObserver((entries) => {
       onScreen = entries.some((entry) => entry.isIntersecting);
       visibility();
@@ -135,7 +134,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
       alive = false;
       ownsScene.current = false;
       stop();
-      resize.disconnect();
+      stopResize();
       seen.disconnect();
       clearTimeout(layoutFallback);
       cancelAnimationFrame(fitFrame);
