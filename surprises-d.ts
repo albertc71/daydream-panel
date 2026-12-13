@@ -242,15 +242,13 @@ const cloudSheep: Surprise = {
       },
       tap(x, y) {
         const { u, flockX, baseY } = metrics();
-        const [lx, ly] = st.toLayer("sky", x, y);
-        if (Math.abs(lx - flockX) > 64 * u + 22 || Math.abs(ly - baseY) > 28 * u + 22) return false;
+        if (Math.abs(x - flockX) > 64 * u + 22 || Math.abs(y - baseY) > 28 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
           st.storyLine("One sheep kicks a sock into the air.");
-          const [bx, by] = st.fromLayer("sky", flockX, baseY - 10 * u);
-          st.burst(bx, by, 6, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.12 });
-          st.sfx("sparkle", bx);
+          st.burst(flockX, baseY - 10 * u, 6, { kind: "sparkle", layer: "front", speed: 14 * u, hue: 0.12 });
+          st.sfx("sparkle", flockX);
         }
         return true;
       },
@@ -450,24 +448,21 @@ const bookFlock: Surprise = {
         }
         // Draw the dropped love note on front so it stays visible in front of the mountains and bookshop.
         if (layer === "front" && ending) {
-          const [sx, sy] = st.fromLayer("sky", flockX, baseY);
           const a = st.prefersReducedMotion ? 0.6 : Math.min(1, endAge / 2.2);
-          const nx = sx + Math.sin(a * 6) * 8 * u;
-          const ny = sy + 6 * u + a * Math.max(16 * u, s.bandTop - sy);
+          const nx = flockX + Math.sin(a * 6) * 8 * u;
+          const ny = baseY + 6 * u + a * Math.max(16 * u, s.bandTop - baseY);
           drawLetter(ctx, nx, ny, u * 0.82, Math.sin(a * 6) * 0.25);
         }
       },
       tap(x, y) {
         const { u, flockX, baseY } = metrics();
-        const [lx, ly] = st.toLayer("sky", x, y);
-        if (Math.abs(lx - flockX) > 48 * u + 22 || Math.abs(ly - baseY) > 24 * u + 22) return false;
+        if (Math.abs(x - flockX) > 48 * u + 22 || Math.abs(y - baseY) > 24 * u + 22) return false;
         if (!ending) {
           ending = true;
           endAge = 0;
           st.storyLine("One book drops a little love note.");
-          const [bx, by] = st.fromLayer("sky", flockX, baseY);
-          st.burst(bx, by, 6, { kind: "sparkle", layer: "front", speed: 12 * u, hue: 0.1 });
-          st.sfx("sparkle", bx);
+          st.burst(flockX, baseY, 6, { kind: "sparkle", layer: "front", speed: 12 * u, hue: 0.1 });
+          st.sfx("sparkle", flockX);
         }
         return true;
       },
