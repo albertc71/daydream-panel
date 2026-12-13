@@ -173,6 +173,10 @@ export class Drifter {
           } else if (kind === "bamboo") ctx.ellipse(0, 0, m.size * 2.4, m.size * 0.5, 0, 0, TAU);
           else ctx.ellipse(0, 0, m.size * 1.5, m.size * 0.85, 0, 0, TAU);
           ctx.fill();
+          ctx.fillStyle = css(lighten(m.color, 0.35), 0.45);
+          ctx.beginPath();
+          ctx.arc(-m.size * 0.35, -m.size * 0.18, m.size * 0.32, 0, TAU);
+          ctx.fill();
           ctx.restore();
           break;
         case "lavender":
@@ -250,10 +254,15 @@ export class Drifter {
 export function drawTwinkles(ctx: CanvasRenderingContext2D, s: Scene, t: number, boost = 0) {
   for (const tw of s.twinkles) {
     const a = Math.min(1, 0.5 + 0.5 * Math.sin(t * 1.7 + tw.phase) + boost);
-    ctx.fillStyle = css([255, 255, 245], a * Math.min(1, s.light.stars));
+    const vis = a * Math.min(1, s.light.stars);
+    ctx.fillStyle = css([255, 255, 245], vis);
     const size = tw.r * (0.6 + a * 0.6) * (1 + boost);
     ctx.fillRect(tw.x - size, tw.y - 0.25, size * 2, 0.5);
     ctx.fillRect(tw.x - 0.25, tw.y - size, 0.5, size * 2);
+    ctx.fillStyle = css([255, 250, 224], vis * 0.75);
+    ctx.beginPath();
+    ctx.arc(tw.x, tw.y, Math.max(0.35, size * 0.26), 0, TAU);
+    ctx.fill();
   }
 }
 

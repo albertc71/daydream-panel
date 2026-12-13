@@ -189,6 +189,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
 
   const onKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.repeat && (event.key === "d" || event.key === "D")) return;
     if (sceneKey(event.key, run, { toggleMusic, toggleSound, full: showFull })) event.preventDefault();
   };
 
@@ -287,7 +288,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
           ref={canvasRef}
           role="img"
           tabIndex={0}
-          aria-label={`${label} Press Enter for an idea, N for a new scene, T for the next hour, W for the weather, S for a surprise, M for music, E for sound effects, F for full screen.`}
+          aria-label={`${label} Press Enter for an idea, D for a scene detail, N for a new scene, T for the next hour, W for the weather, S for a surprise, M for music, E for sound effects, F for full screen.`}
           style={{ cursor }}
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);

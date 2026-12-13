@@ -64,7 +64,7 @@ away; one whose permissions differ shows you what changed and waits for your yes
 
 With the scene focused, **M** turns the music on or off and **E** turns the sound effects
 on or off. N shows a new scene, T moves an hour on, W changes the weather, S shows a
-surprise, Enter or Space asks for an idea and F opens full screen. In full screen the same
+surprise, D activates the scene's local detail, Enter or Space asks for an idea and F opens full screen. In full screen the same
 keys work, and Esc closes it.
 
 The panel also answers these commands: show a new scene, show a surprise, ask for an idea,

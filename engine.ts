@@ -49,6 +49,7 @@ export const SCENE_KEYS: ReadonlyMap<string, string> = new Map([
   ["t", "hour"], ["T", "hour"],
   ["w", "weather"], ["W", "weather"],
   ["s", "surprise"], ["S", "surprise"],
+  ["d", "discover"], ["D", "discover"],
   ["ArrowLeft", "pan"], ["ArrowRight", "pan"],
 ]);
 
@@ -157,6 +158,8 @@ export class Daydream implements Stage {
   private lastGround: { x: number; y: number; at: number } | null = null;
   private speakerId: number | null = null;
   private lastSpeaker: Walker | null = null;
+  private discoveryState: { phase: "idle" | "in" | "hold" | "out"; age: number; progress: number; focusGlow: number } = { phase: "idle", age: 0, progress: 0, focusGlow: 0 };
+  private hoverDiscovery = false;
   private audio = new DaydreamAudio();
 
   constructor(private canvas: HTMLCanvasElement, private hooks: Hooks, width: number, aspect = 0.62, initial?: SceneSpec) {
@@ -339,6 +342,9 @@ export class Daydream implements Stage {
       case "surprise":
         this.surpriseNow();
         return true;
+      case "discover":
+        this.discover(true);
+        return true;
       case "pan":
         this.aim = key === "ArrowLeft" ? -1 : 1;
         this.aimHold = 3;
@@ -346,6 +352,29 @@ export class Daydream implements Stage {
       default:
         return false;
     }
+  }
+
+  /** Trigger the current place's local discovery prop without interrupting active gestures, ideas or surprises. */
+  discover(fromKeyboard = false): boolean {
+    const d = this.scene.discovery;
+    if (!d) return false;
+    if (this.press?.dragging || this.press?.held || this.surprise) return false;
+    const reduced = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    this.discoveryState = {
+      phase: reduced ? "hold" : "in",
+      age: 0,
+      progress: reduced ? 1 : 0,
+      focusGlow: fromKeyboard ? 1 : this.hoverDiscovery ? 1 : 0.75,
+    };
+    const [px] = this.fromLayer(d.layer, d.x, d.y);
+    this.audio.spot(d.sound, px);
+    this.moment(d.afterLine, 4);
+    for (const w of this.walkers) {
+      if (w.guest || w.leaving || !CALM.includes(w.state)) continue;
+      if (Math.abs(w.x - px) < 85 * this.scene.u) w.dir = px >= w.x ? 1 : -1;
+    }
+    if (this.active) this.draw();
+    return true;
   }
 
   /** A returning rail may still be collapsed. Adopt the stage's choice without echoing it. */
@@ -437,6 +466,7 @@ export class Daydream implements Stage {
     }
     if (!p) {
       const w = this.walkerAt(x, y);
+      this.hoverDiscovery = !w && this.hitDiscovery(x, y);
       this.setCursor(w ? "grab" : "pointer");
       // The calm ones glance at the pointer when it comes close.
       for (const other of this.walkers) {
@@ -466,6 +496,7 @@ export class Daydream implements Stage {
   pointerLeave() {
     if (this.press?.dragging && this.press.walker) this.pointerUp(this.press.x, this.press.y);
     this.press = null;
+    this.hoverDiscovery = false;
     this.aim = 0;
     this.setCursor("default");
   }
@@ -699,6 +730,7 @@ export class Daydream implements Stage {
     for (const b of this.builds) b.grow = Math.min(1, b.grow + dt * 0.7);
     for (const wg of this.wiggles) wg.age += dt;
     this.wiggles = this.wiggles.filter((wg) => wg.age < 0.7);
+    this.updateDiscovery(dt);
     for (const sp of this.splashes) sp.age += dt;
     this.splashes = this.splashes.filter((sp) => sp.age < 1.2);
     for (const j of this.jumpers) {
@@ -1242,6 +1274,7 @@ export class Daydream implements Stage {
       this.useSpot(spot, x, y);
       return;
     }
+    if (this.hitDiscovery(x, y) && this.discover(false)) return;
     // Tapping a built snowman chimes and puffs snow sparkles.
     const snowman = [...this.builds].reverse().find((b) => Math.abs(x - b.x) < 7 * u && y >= b.y - 15 * u && y <= b.y + 3 * u);
     if (snowman) {
@@ -1366,6 +1399,47 @@ export class Daydream implements Stage {
     const colors = [0xff8a3a, 0xffd23a, 0x8ad8ff, 0xff6a9a, 0xffffff];
     this.jumpers.push({ x, y, dir: chance(rand, 0.5) ? 1 : -1, age: 0, life: 0.9, len: range(rand, 10, 18) * s.u * (layer === "far" ? 0.6 : 1), color: s.tint(rgb(pick(rand, colors)), 0.3), layer });
     if (chance(rand, 0.5)) this.moment("A fish jumped", 3);
+  }
+
+  private hitDiscovery(x: number, y: number): boolean {
+    const d = this.scene.discovery;
+    if (!d) return false;
+    const [lx, ly] = this.toLayer(d.layer, x, y);
+    const padX = Math.max(d.w * 0.5 + 10, 18 * this.scene.u);
+    const padY = Math.max(d.h * 0.5 + 10, 18 * this.scene.u);
+    return Math.abs(lx - d.x) <= padX && Math.abs(ly - d.y) <= padY;
+  }
+
+  private updateDiscovery(dt: number) {
+    const st = this.discoveryState;
+    if (st.focusGlow > 0) st.focusGlow = Math.max(0, st.focusGlow - dt * 0.9);
+    if (st.phase === "idle") return;
+    st.age += dt;
+    const reduced = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (st.phase === "in") {
+      const a = Math.min(1, st.age / 0.95);
+      st.progress = reduced ? 1 : a * a * (3 - 2 * a);
+      if (a >= 1 || reduced) {
+        st.phase = "hold";
+        st.age = 0;
+        st.progress = 1;
+      }
+    } else if (st.phase === "hold") {
+      st.progress = 1;
+      if (st.age >= (reduced ? 3.0 : 2.4)) {
+        st.phase = reduced ? "idle" : "out";
+        st.age = 0;
+        if (reduced) st.progress = 0;
+      }
+    } else if (st.phase === "out") {
+      const a = Math.min(1, st.age / 0.65);
+      st.progress = 1 - a * a * (3 - 2 * a);
+      if (a >= 1) {
+        st.phase = "idle";
+        st.age = 0;
+        st.progress = 0;
+      }
+    }
   }
 
   private spotAt(x: number, y: number): Spot | null {
@@ -1600,6 +1674,8 @@ export class Daydream implements Stage {
     this.splashes = [];
     this.jumpers = [];
     this.wiggles = [];
+    this.discoveryState = { phase: "idle", age: 0, progress: 0, focusGlow: 0 };
+    this.hoverDiscovery = false;
   }
 
   private switchTo(spec: SceneSpec, blend: boolean, fresh: boolean) {
@@ -1715,6 +1791,10 @@ export class Daydream implements Stage {
       ctx.globalAlpha = 1;
     }
     for (const a of s.anims) if (a.layer === layer) a.draw(ctx, t, s);
+    if (s.discovery && s.discovery.layer === layer) {
+      const glow = Math.max(this.hoverDiscovery ? 1 : 0, this.discoveryState.focusGlow);
+      s.discovery.draw(ctx, s, this.discoveryState.progress, glow, t);
+    }
     drawLayerLights(ctx, s, t, layer);
     for (const sp of this.splashes) {
       if (sp.layer !== layer) continue;
@@ -1957,7 +2037,9 @@ export class Daydream implements Stage {
   // --- words for the panel --------------------------------------------------------------------
 
   private showHint() {
-    this.hint = { text: pick(rand, HINTS.slice(1)), until: this.time + 10 };
+    const d = this.scene.discovery;
+    const pool = d ? [...HINTS.slice(1), `Tap ${d.label} or press D`] : HINTS.slice(1);
+    this.hint = { text: pick(rand, pool), until: this.time + 10 };
   }
 
   private setSpeaker(w: Walker | null) {

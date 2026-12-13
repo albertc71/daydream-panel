@@ -2,6 +2,7 @@
 // grove, lavender fields, a desert oasis and rainforest falls.
 
 import { type RGB, TAU, css, darken, lighten, mix, rgb } from "./color";
+import { attachDiscovery } from "./discoveries";
 import { type Ctx, type Paint, blades, canopy, circle, fillRidge, ground, lamp, ridge, ridgeAt, scatter, shadeOf, towerCloud, trunk, vgrad } from "./paint-kit";
 import { type Rng, chance, int, pick, range } from "./rng";
 import type { PlaceDef, Scene } from "./world";
@@ -460,6 +461,7 @@ const bamboo: PlaceDef = {
       },
     });
 
+    attachDiscovery(s, "bamboo", { x: W * 0.5, y: groundTop - 9 * u, altX: W * 0.34, altY: groundTop - 9 * u });
     s.drift = L.dark ? "fireflies" : "bamboo";
     s.birds = !L.lamps;
     s.life = ["butterflies", "snail", "owl", "moths", "deer"];
@@ -812,6 +814,7 @@ const lavender: PlaceDef = {
       },
     });
 
+    attachDiscovery(s, "lavender", { x: W * 0.24, y: groundTop - 5 * u, altX: W * 0.76, altY: groundTop - 5 * u });
     s.drift = L.dark ? "fireflies" : "lavender";
     s.birds = !L.lamps;
     s.life = ["bees", "butterflies", "balloons", "moths", "bats"];
@@ -1371,6 +1374,7 @@ const desert: PlaceDef = {
     }
     front.fill();
 
+    attachDiscovery(s, "desert", { x: W * 0.26, y: groundTop - 6 * u, altX: W * 0.74, altY: groundTop - 6 * u });
     s.drift = "sand";
     s.birds = !L.lamps;
     s.life = ["tumbleweed", "dragonflies", "fish", "bats", "satellite"];
@@ -1820,6 +1824,7 @@ const jungle: PlaceDef = {
       },
     });
 
+    attachDiscovery(s, "jungle", { x: W * 0.5, y: groundTop - 7 * u, altX: W * 0.3, altY: groundTop - 7 * u });
     s.drift = L.dark ? "spores" : "motes";
     s.birds = !L.lamps;
     s.life = ["frogs", "butterflies", "dragonflies", "bats", "snail"];

@@ -2,6 +2,7 @@
 // town, an alpine lake, a lantern market and a tea garden.
 
 import { type RGB, TAU, css, darken, lighten, mix, rgb } from "./color";
+import { attachDiscovery } from "./discoveries";
 import { type Ctx, type Paint, canopy, circle, cornerBranch, cornerTufts, ground, lamp, layerOf, shadeOf, trunk, vgrad } from "./paint-kit";
 import { type Rng, chance, pick, range, seeded } from "./rng";
 import type { LayerName, PlaceDef, Scene } from "./world";
@@ -551,6 +552,7 @@ const canal: PlaceDef = {
     }
     s.spots.push({ kind: "lamp", x: fx, y: H - lh + 6 * u, w: 10 * u, h: 16 * u, layer: "front" });
     cornerBranch(front, s, r, !left, 0x3e3430, s.tint(rgb(0x5a9a52), 0.55), 12);
+    attachDiscovery(s, "canal", { x: left ? W * 0.34 : W * 0.66, y: groundTop - 6 * u, altX: W * 0.5, altY: groundTop - 6 * u });
     s.drift = L.lamps ? "motes" : "leaves";
     s.birds = !L.lamps;
     s.life = ["ducks", "gulls", "cat", "smoke", "bats"];
@@ -1035,6 +1037,7 @@ const lake: PlaceDef = {
 
     // Front: a snowy fir bough over one corner.
     firBough(front, s, r, !left);
+    attachDiscovery(s, "lake", { x: left ? W * 0.72 : W * 0.28, y: groundTop - 2 * u, altX: W * 0.5, altY: groundTop - 2 * u });
     s.drift = "snow";
     s.birds = !L.lamps;
     s.life = ["ducks", "fish", "deer", "owl", "smoke"];
@@ -1552,6 +1555,7 @@ const market: PlaceDef = {
     const sy0 = Math.min(s.H * 0.04, 8 * u) + 2 * u;
     lanternString(front, s, r, cx0, sy0, cx0 + (left ? -1 : 1) * W * 0.36, sy0 - 4 * u, 8 * u, 13 * u, 6 * u, 1, "front");
     s.spots.push({ kind: "lamp", x: left ? W - W * 0.18 : W * 0.18, y: sy0 + 8 * u, w: W * 0.36, h: 16 * u, layer: "front" });
+    attachDiscovery(s, "market", { x: W * 0.5, y: groundTop - 16 * u, altX: W * 0.34, altY: groundTop - 16 * u });
     s.drift = L.lamps ? "motes" : "none";
     s.birds = !L.lamps;
     s.life = ["cat", "crows", "smoke", "moths", "bats"];
@@ -2071,6 +2075,7 @@ const garden: PlaceDef = {
     // Front: maple leaves over the corner by the tea house, ferns in the other corner.
     mapleBranch(front, s, r, left);
     cornerTufts(front, s, r, 0x3a6a3a, [], left ? "right" : "left");
+    attachDiscovery(s, "garden", { x: left ? W * 0.64 : W * 0.36, y: groundTop + 2 * u, altX: W * 0.5, altY: groundTop + 2 * u });
     s.drift = L.dark ? "fireflies" : "maple";
     s.birds = !L.lamps;
     s.life = ["koi", "dragonflies", "frogs", "butterflies", "moths"];

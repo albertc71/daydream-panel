@@ -24,10 +24,11 @@ export function vgrad(ctx: Ctx, y0: number, y1: number, c0: RGB, c1: RGB) {
   return g;
 }
 
-/** A color at a depth: 0 the farthest, 1 the nearest; far things sink into the horizon's haze. */
+/** A color at a depth: 0 the farthest, 1 the nearest; far things sink into the horizon's haze and fog. */
 export function shadeOf(s: Scene, c: number | RGB, depth: number): RGB {
   const base = typeof c === "number" ? rgb(c) : c;
-  return mix(s.tint(base), s.haze, (1 - depth) * 0.62);
+  const fogFade = depth < 0.65 ? s.wx.fog * (1 - depth) * 0.28 : 0;
+  return mix(s.tint(base), s.haze, Math.min(0.88, (1 - depth) * 0.62 + fogFade));
 }
 
 /** A rolling or peaky skyline as y values every 2 px from x = -4 to W + 4. */
@@ -100,6 +101,27 @@ export function ground(ctx: Ctx, s: Scene, top: number | RGB, bottom: number | R
   ctx.lineTo(0, s.H);
   ctx.closePath();
   ctx.fill();
+  if (s.hour === "sunset" || s.hour === "golden") {
+    const rim = ctx.createLinearGradient(0, s.groundTop, 0, s.groundTop + 7 * s.u);
+    rim.addColorStop(0, css([255, 198, 148], 0.22));
+    rim.addColorStop(1, css([255, 198, 148], 0));
+    ctx.fillStyle = rim;
+    ctx.fillRect(0, s.groundTop, s.W, 7 * s.u);
+  }
+  if (s.climate === "cold" || s.wx.precip === "snow") {
+    const cool = ctx.createLinearGradient(0, s.groundTop, 0, s.H);
+    cool.addColorStop(0, css([118, 152, 214], 0));
+    cool.addColorStop(1, css([108, 140, 206], 0.16));
+    ctx.fillStyle = cool;
+    ctx.fillRect(0, s.groundTop, s.W, s.H - s.groundTop);
+  }
+  if (s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm") {
+    const sheen = ctx.createLinearGradient(0, s.groundTop, 0, s.H);
+    sheen.addColorStop(0, css(s.light.horizon, 0.16));
+    sheen.addColorStop(1, css(s.light.horizon, 0.03));
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, s.groundTop, s.W, s.H - s.groundTop);
+  }
 }
 
 /** Small flecks over the ground: flowers, pebbles, fallen leaves. */
@@ -174,12 +196,19 @@ export function house(ctx: Ctx, s: Scene, r: Rng, x: number, base: number, w: nu
   const ww = Math.max(1.6, w * 0.22);
   if (s.light.windows && chance(r, 0.85)) {
     const glow = ctx.createRadialGradient(wx + ww / 2, wy + ww / 2, 0, wx + ww / 2, wy + ww / 2, ww * 3);
-    glow.addColorStop(0, css(rgb(0xffc870), 0.5));
+    glow.addColorStop(0, css(rgb(0xffc870), 0.54));
     glow.addColorStop(1, css(rgb(0xffc870), 0));
     ctx.fillStyle = glow;
     ctx.fillRect(wx - ww * 3, wy - ww * 3, ww * 7, ww * 7);
     ctx.fillStyle = css(rgb(0xffd890));
     s.lamps.push({ x: wx + ww / 2, y: wy + ww / 2, phase: r() * TAU, color: rgb(0xffd890), size: ww * 0.8, blink: false, on: true, layer: layerOf(ctx) });
+    if (s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm") {
+      const streak = ctx.createLinearGradient(0, base, 0, base + 9 * s.u);
+      streak.addColorStop(0, css(rgb(0xffd484), 0.24));
+      streak.addColorStop(1, css(rgb(0xffd484), 0));
+      ctx.fillStyle = streak;
+      ctx.fillRect(wx, base, ww, 9 * s.u);
+    }
   } else {
     ctx.fillStyle = css(shadeOf(s, 0x3a4a66, depth));
   }
@@ -205,19 +234,31 @@ export function paintPuffs(ctx: Ctx, puffs: Puff[], baseY: number, lit: RGB, sha
     ctx.fill();
   }
   ctx.globalCompositeOperation = "source-atop";
-  const cap = lighten(lit, 0.35);
+  const cap = lighten(lit, 0.38);
   for (const p of puffs) {
     const cx = p.x - p.r * 0.2;
     const cy = p.y - p.r * 0.28;
-    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, p.r * 0.85);
-    glow.addColorStop(0, css(cap, 0.6));
-    glow.addColorStop(0.6, css(cap, 0.32));
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, p.r * 0.88);
+    glow.addColorStop(0, css(cap, 0.68));
+    glow.addColorStop(0.58, css(cap, 0.36));
     glow.addColorStop(1, css(cap, 0));
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, cy, p.r * 0.85, 0, TAU);
+    ctx.arc(cx, cy, p.r * 0.88, 0, TAU);
     ctx.fill();
+    // Crisp lit upper rim along each cloud puff.
+    ctx.strokeStyle = css(lighten(lit, 0.45), 0.42);
+    ctx.lineWidth = Math.max(0.7, p.r * 0.11);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * 0.92, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
   }
+  // Soften the lower base edge into the cloud shade.
+  const baseSoft = ctx.createLinearGradient(0, baseY - Math.max(4, (bottom - top) * 0.24), 0, baseY);
+  baseSoft.addColorStop(0, css(shade, 0));
+  baseSoft.addColorStop(1, css(darken(shade, 0.12), 0.32));
+  ctx.fillStyle = baseSoft;
+  ctx.fillRect(-1000, baseY - Math.max(4, (bottom - top) * 0.24), 4000, Math.max(4, (bottom - top) * 0.24) + 2);
   ctx.restore();
 }
 

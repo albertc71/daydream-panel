@@ -3,6 +3,7 @@
 // that tells the scene's hour.
 
 import { type RGB, TAU, css, darken, lighten, mix, rgb } from "./color";
+import { attachDiscovery } from "./discoveries";
 import { type Ctx, type Paint, blades, canopy, circle, fillRidge, ground, lamp, ridge, ridgeAt, scatter, shadeOf, trunk, vgrad } from "./paint-kit";
 import { type Rng, chance, int, pick, range } from "./rng";
 import type { Hour, LayerName, PlaceDef, Scene } from "./world";
@@ -500,6 +501,7 @@ const mushroom: PlaceDef = {
       littleShrooms(front, s, r, cx + (k ? -4 : 4) * u, H - 1 * u, 4, 2 * big, 1, true);
     }
     s.drift = "spores";
+    attachDiscovery(s, "mushroom", { x: left ? W * 0.66 : W * 0.34, y: groundTop + 1 * u, altX: W * 0.5, altY: groundTop + 1 * u });
     s.birds = !L.lamps && s.wx.precip === "none";
     s.life = ["snail", "frogs", "moths", "owl", "bats"];
   },
@@ -1219,6 +1221,7 @@ const square: PlaceDef = {
       circle(front, fx, fy, 0.6 * u, css(lighten(petal, 0.4)));
     }
     s.drift = L.dark ? "motes" : "leaves";
+    attachDiscovery(s, "square", { x: left ? W * 0.32 : W * 0.68, y: groundTop - 12 * u, altX: W * 0.5, altY: groundTop - 12 * u });
     s.birds = !L.lamps;
     s.life = ["crows", "cat", "moths", "balloons"];
   },

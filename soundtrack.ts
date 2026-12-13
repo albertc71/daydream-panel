@@ -743,7 +743,18 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
   },
 };
 
+const NEW_PLACE_SCORES: Record<string, string> = {
+  laundry: "isles",
+  post: "seaside",
+  glass: "jungle",
+  books: "snow",
+  pear: "meadow",
+  ferry: "lake",
+};
+
 export function getScoreForPlace(kind: string): SceneScore {
+  const mapped = NEW_PLACE_SCORES[kind];
+  if (mapped && SCENE_SCORES[mapped]) return { ...SCENE_SCORES[mapped], kind };
   return SCENE_SCORES[kind] ?? SCENE_SCORES.sakura;
 }
 
