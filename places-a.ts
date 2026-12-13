@@ -1824,7 +1824,7 @@ const jungle: PlaceDef = {
       },
     });
 
-    attachDiscovery(s, "jungle", { x: W * 0.5, y: groundTop - 7 * u, altX: W * 0.3, altY: groundTop - 7 * u });
+    attachDiscovery(s, "jungle", { x: gx + bdir * 20 * u, y: groundTop - 9 * u, altX: W * 0.5, altY: groundTop - 9 * u });
     s.drift = L.dark ? "spores" : "motes";
     s.birds = !L.lamps;
     s.life = ["frogs", "butterflies", "dragonflies", "bats", "snail"];

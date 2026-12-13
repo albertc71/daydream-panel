@@ -1231,7 +1231,7 @@ const station: PlaceDef = {
     front.fillRect(hx - 2.2 * u, H - 55 * u, 4.4 * u, 1.2 * u);
     if (L.lamps) lamp(s, hx, H - 54 * u, lr, 0xfff0c8, 4, "front");
     cornerTufts(front, s, r, 0x5a8a4a, [0xffffff, 0xf2d27a], left ? "left" : "right");
-    attachDiscovery(s, "station", { x: left ? W * 0.68 : W * 0.32, y: groundTop - 3 * u, altX: W * 0.5, altY: groundTop - 3 * u });
+    attachDiscovery(s, "station", { x: x0 + ws * (left ? 0.36 : 0.64), y: groundTop - 3 * u, altX: left ? W * 0.68 : W * 0.32, altY: groundTop - 3 * u });
     s.drift = "seeds";
     s.birds = !L.lamps;
     s.life = ["crows", "dragonflies", "cat", "moths"];
@@ -1874,7 +1874,7 @@ const onsen: PlaceDef = {
     cornerBranch(front, s, r, !left, 0x3a2a20, s.tint(rgb(0x2e5a4a), 0.5), 9);
     cornerBranch(front, s, r, !left, 0x3a2a20, s.tint(rgb(SNOW), 0.35), 6);
     snowyCorner(front, s, r, left);
-    attachDiscovery(s, "onsen", { x: left ? W * 0.62 : W * 0.38, y: groundTop - 6 * u, altX: W * 0.5, altY: groundTop - 6 * u });
+    attachDiscovery(s, "onsen", { x: pcx, y: pcy + 2 * u, layer: "mid", ignoreWater: true, altX: pcx + (left ? -10 : 10) * u, altY: pcy + 2 * u });
     s.drift = "snow";
     s.birds = !L.lamps && s.wx.precip === "none";
     s.life = ["steam", "crows", "owl", "smoke", "satellite"];
@@ -2364,7 +2364,7 @@ const beach: PlaceDef = {
       frond(front, fx, -6 * u, ang, len * u, len * u * 0.35, 4.2 * u, darken(green, a * 0.12));
     }
     cornerTufts(front, s, r, 0x4a8a3a, [0xf0a0d0, 0xffffff, 0xc8a0f0], left ? "left" : "right");
-    attachDiscovery(s, "beach", { x: left ? W * 0.34 : W * 0.66, y: groundTop - 4 * u, altX: W * 0.5, altY: groundTop - 4 * u });
+    attachDiscovery(s, "beach", { x: left ? W * 0.88 : W * 0.12, y: groundTop + 7 * u, altX: W * 0.5, altY: groundTop + 7 * u });
     s.drift = "none";
     s.birds = !L.lamps;
     s.life = ["crabs", "gulls", "sails", "fish", "satellite"];

@@ -40,8 +40,8 @@ away; one whose permissions differ shows you what changed and waits for your yes
 ## What it does
 
 - **A scene that changes.** Every ten minutes or so a new scene comes in, and the weather
-  turns on its own. Tap the sun or the moon to move the hour on yourself; tap the ground,
-  the water or the sky and the scene answers.
+  turns on its own. Tap the sun or the moon to move the hour on yourself; tap each place's
+  painted detail, the ground, the water or the sky and the scene answers.
 - **Surprises.** Parades, fireworks, magic circles and more drop in now and then, or on
   request.
 - **Ideas.** Tap a character and they share a prompt. The pencil button starts a message

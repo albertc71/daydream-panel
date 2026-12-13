@@ -1,6 +1,5 @@
 // Procedural Web Audio soundtrack composer for every Daydream scene.
-// Each of the 24 places has its own key, scale, meter, tempo, chord progression,
-// instrumentation, accompaniment texture, and curated melodic motifs, gently
+// 24 bespoke scene scores and 6 explicit place mappings cover all 30 places, gently
 // adapted to the hour of day and current weather.
 
 import {

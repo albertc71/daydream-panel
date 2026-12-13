@@ -491,6 +491,16 @@ const canal: PlaceDef = {
     near.fillRect(0, groundTop - 1 * u, W, 2.6 * u);
     near.fillStyle = css(darken(shadeOf(s, 0x8a8278, 0.95), 0.1));
     near.fillRect(0, groundTop + 1.6 * u, W, 0.8 * u);
+    if ((s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm") && L.windows) {
+      for (let i = 0; i < 6; i++) {
+        const rx = W * (0.1 + i * 0.16);
+        const streak = near.createLinearGradient(0, groundTop + 2 * u, 0, Math.min(H, groundTop + 18 * u));
+        streak.addColorStop(0, css(rgb(0xffd484), 0.22));
+        streak.addColorStop(1, css(rgb(0xffd484), 0));
+        near.fillStyle = streak;
+        near.fillRect(rx - 2 * u, groundTop + 2 * u, 4 * u, Math.min(H - groundTop - 2 * u, 16 * u));
+      }
+    }
     // Iron bollards along the edge; one holds the boat's rope.
     const ironN = css(shadeOf(s, 0x2a2c30, 0.95));
     const tie = left ? bx - bl / 2 - 4 * u : bx + bl / 2 + 4 * u;
@@ -552,7 +562,7 @@ const canal: PlaceDef = {
     }
     s.spots.push({ kind: "lamp", x: fx, y: H - lh + 6 * u, w: 10 * u, h: 16 * u, layer: "front" });
     cornerBranch(front, s, r, !left, 0x3e3430, s.tint(rgb(0x5a9a52), 0.55), 12);
-    attachDiscovery(s, "canal", { x: left ? W * 0.34 : W * 0.66, y: groundTop - 6 * u, altX: W * 0.5, altY: groundTop - 6 * u });
+    attachDiscovery(s, "canal", { x: left ? Math.min(W - 20 * u, bx + bl * 0.65) : Math.max(20 * u, bx - bl * 0.65), y: groundTop - 7 * u, layer: "mid", ignoreWater: true, altX: W * 0.5, altY: groundTop - 7 * u });
     s.drift = L.lamps ? "motes" : "leaves";
     s.birds = !L.lamps;
     s.life = ["ducks", "gulls", "cat", "smoke", "bats"];
@@ -938,6 +948,12 @@ const lake: PlaceDef = {
     near.lineTo(-2, H);
     near.closePath();
     near.fill();
+    // Cool blue snow shadows across Alpine lake's near shore.
+    const snowCool = near.createLinearGradient(0, groundTop - 1 * u, 0, H);
+    snowCool.addColorStop(0, css([118, 152, 214], 0));
+    snowCool.addColorStop(1, css([108, 140, 206], 0.18));
+    near.fillStyle = snowCool;
+    near.fill();
     for (let i = 0; i < 70; i++) {
       const x = r() * W;
       circle(near, x, groundTop + range(r, -0.2, 1.6) * u, range(r, 0.5, 1.3) * u, css(shadeOf(s, pick(r, [0x6a6e78, 0x8a8a90, 0x5a5c66, 0x9aa0aa]), 0.95)));
@@ -1037,7 +1053,7 @@ const lake: PlaceDef = {
 
     // Front: a snowy fir bough over one corner.
     firBough(front, s, r, !left);
-    attachDiscovery(s, "lake", { x: left ? W * 0.72 : W * 0.28, y: groundTop - 2 * u, altX: W * 0.5, altY: groundTop - 2 * u });
+    attachDiscovery(s, "lake", { x: dx, y: d1 + 1 * u, layer: "near", altX: dx + (left ? -14 : 14) * u, altY: d1 + 1 * u });
     s.drift = "snow";
     s.birds = !L.lamps;
     s.life = ["ducks", "fish", "deer", "owl", "smoke"];
@@ -1507,6 +1523,13 @@ const market: PlaceDef = {
         g.addColorStop(1, css(rgb(0xffc070), 0));
         near.fillStyle = g;
         near.fillRect(x0 - sw * 0.2, base - 2 * u, sw * 1.4, sw * 0.7);
+        if (s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm") {
+          const streak = near.createLinearGradient(0, base, 0, Math.min(H, base + 18 * u));
+          streak.addColorStop(0, css(rgb(0xffd078), 0.26));
+          streak.addColorStop(1, css(rgb(0xffd078), 0));
+          near.fillStyle = streak;
+          near.fillRect(x0 + sw * 0.28, base, sw * 0.44, Math.min(H - base, 18 * u));
+        }
       }
     }
     s.spots.push({ kind: "lamp", x: W / 2, y: groundTop - 32 * u, w: W, h: 8 * u, layer: "mid" });
@@ -1555,7 +1578,7 @@ const market: PlaceDef = {
     const sy0 = Math.min(s.H * 0.04, 8 * u) + 2 * u;
     lanternString(front, s, r, cx0, sy0, cx0 + (left ? -1 : 1) * W * 0.36, sy0 - 4 * u, 8 * u, 13 * u, 6 * u, 1, "front");
     s.spots.push({ kind: "lamp", x: left ? W - W * 0.18 : W * 0.18, y: sy0 + 8 * u, w: W * 0.36, h: 16 * u, layer: "front" });
-    attachDiscovery(s, "market", { x: W * 0.5, y: groundTop - 16 * u, altX: W * 0.34, altY: groundTop - 16 * u });
+    attachDiscovery(s, "market", { x: slot, y: base - 20 * u, layer: "near", altX: W * 0.5, altY: base - 20 * u });
     s.drift = L.lamps ? "motes" : "none";
     s.birds = !L.lamps;
     s.life = ["cat", "crows", "smoke", "moths", "bats"];
@@ -1948,6 +1971,12 @@ const garden: PlaceDef = {
     near.lineTo(-2, H);
     near.closePath();
     near.fill();
+    // Cool blue snow shadows across Alpine lake's near shore.
+    const snowCool = near.createLinearGradient(0, groundTop - 1 * u, 0, H);
+    snowCool.addColorStop(0, css([118, 152, 214], 0));
+    snowCool.addColorStop(1, css([108, 140, 206], 0.18));
+    near.fillStyle = snowCool;
+    near.fill();
     for (let x = pl; x < pr; x += range(r, 2.6, 4) * u) {
       const c = shadeOf(s, pick(r, rim), 0.95);
       near.fillStyle = css(c);
@@ -2075,7 +2104,7 @@ const garden: PlaceDef = {
     // Front: maple leaves over the corner by the tea house, ferns in the other corner.
     mapleBranch(front, s, r, left);
     cornerTufts(front, s, r, 0x3a6a3a, [], left ? "right" : "left");
-    attachDiscovery(s, "garden", { x: left ? W * 0.64 : W * 0.36, y: groundTop + 2 * u, altX: W * 0.5, altY: groundTop + 2 * u });
+    attachDiscovery(s, "garden", { x: left ? pl + 16 * u : pr - 16 * u, y: groundTop + 2 * u, layer: "near", altX: W * 0.5, altY: groundTop + 2 * u });
     s.drift = L.dark ? "fireflies" : "maple";
     s.birds = !L.lamps;
     s.life = ["koi", "dragonflies", "frogs", "butterflies", "moths"];

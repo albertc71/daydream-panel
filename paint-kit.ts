@@ -102,25 +102,25 @@ export function ground(ctx: Ctx, s: Scene, top: number | RGB, bottom: number | R
   ctx.closePath();
   ctx.fill();
   if (s.hour === "sunset" || s.hour === "golden") {
-    const rim = ctx.createLinearGradient(0, s.groundTop, 0, s.groundTop + 7 * s.u);
+    const rim = ctx.createLinearGradient(0, s.groundTop - 1, 0, s.groundTop + 7 * s.u);
     rim.addColorStop(0, css([255, 198, 148], 0.22));
     rim.addColorStop(1, css([255, 198, 148], 0));
     ctx.fillStyle = rim;
-    ctx.fillRect(0, s.groundTop, s.W, 7 * s.u);
+    ctx.fill();
   }
   if (s.climate === "cold" || s.wx.precip === "snow") {
-    const cool = ctx.createLinearGradient(0, s.groundTop, 0, s.H);
+    const cool = ctx.createLinearGradient(0, s.groundTop - 1, 0, s.H);
     cool.addColorStop(0, css([118, 152, 214], 0));
     cool.addColorStop(1, css([108, 140, 206], 0.16));
     ctx.fillStyle = cool;
-    ctx.fillRect(0, s.groundTop, s.W, s.H - s.groundTop);
+    ctx.fill();
   }
   if (s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm") {
-    const sheen = ctx.createLinearGradient(0, s.groundTop, 0, s.H);
+    const sheen = ctx.createLinearGradient(0, s.groundTop - 1, 0, s.H);
     sheen.addColorStop(0, css(s.light.horizon, 0.16));
     sheen.addColorStop(1, css(s.light.horizon, 0.03));
     ctx.fillStyle = sheen;
-    ctx.fillRect(0, s.groundTop, s.W, s.H - s.groundTop);
+    ctx.fill();
   }
 }
 
@@ -201,6 +201,7 @@ export function house(ctx: Ctx, s: Scene, r: Rng, x: number, base: number, w: nu
     ctx.fillStyle = glow;
     ctx.fillRect(wx - ww * 3, wy - ww * 3, ww * 7, ww * 7);
     ctx.fillStyle = css(rgb(0xffd890));
+    ctx.fillRect(wx, wy, ww, ww);
     s.lamps.push({ x: wx + ww / 2, y: wy + ww / 2, phase: r() * TAU, color: rgb(0xffd890), size: ww * 0.8, blink: false, on: true, layer: layerOf(ctx) });
     if (s.wx.precip === "rain" || s.wx.precip === "drizzle" || s.wx.precip === "storm") {
       const streak = ctx.createLinearGradient(0, base, 0, base + 9 * s.u);
@@ -211,29 +212,31 @@ export function house(ctx: Ctx, s: Scene, r: Rng, x: number, base: number, w: nu
     }
   } else {
     ctx.fillStyle = css(shadeOf(s, 0x3a4a66, depth));
+    ctx.fillRect(wx, wy, ww, ww);
   }
-  ctx.fillRect(wx, wy, ww, ww);
   if (depth > 0.55) s.spots.push({ kind: "house", x: x + w / 2, y: base - h / 2, w: w + 4, h: h + w * 0.45, layer: layerOf(ctx) });
   if (chance(r, 0.5)) s.chimneys.push({ x: x + w * 0.75, y: base - h - w * 0.22, layer: layerOf(ctx) });
 }
 
-/** A soft cloud from overlapping puffs with a lit top. */
+/** A soft cloud from overlapping puffs with a lit top and softer base. */
 export function paintPuffs(ctx: Ctx, puffs: Puff[], baseY: number, lit: RGB, shade: RGB, top: number, bottom: number) {
   ctx.save();
   ctx.beginPath();
   ctx.rect(-1000, -1000, 4000, baseY + 1000);
   ctx.clip();
+  // Clip all interior shading to the puff silhouette so drawing onto an opaque sky never paints outside the cloud.
+  ctx.beginPath();
+  for (const p of puffs) {
+    ctx.moveTo(p.x + p.r, p.y);
+    ctx.arc(p.x, p.y, p.r, 0, TAU);
+  }
   const g = ctx.createLinearGradient(0, top, 0, bottom);
   g.addColorStop(0, css(lit));
   g.addColorStop(0.45, css(mix(lit, shade, 0.25)));
   g.addColorStop(1, css(shade));
   ctx.fillStyle = g;
-  for (const p of puffs) {
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.r, 0, TAU);
-    ctx.fill();
-  }
-  ctx.globalCompositeOperation = "source-atop";
+  ctx.fill();
+  ctx.clip();
   const cap = lighten(lit, 0.38);
   for (const p of puffs) {
     const cx = p.x - p.r * 0.2;
@@ -246,19 +249,18 @@ export function paintPuffs(ctx: Ctx, puffs: Puff[], baseY: number, lit: RGB, sha
     ctx.beginPath();
     ctx.arc(cx, cy, p.r * 0.88, 0, TAU);
     ctx.fill();
-    // Crisp lit upper rim along each cloud puff.
     ctx.strokeStyle = css(lighten(lit, 0.45), 0.42);
     ctx.lineWidth = Math.max(0.7, p.r * 0.11);
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r * 0.92, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
   }
-  // Soften the lower base edge into the cloud shade.
-  const baseSoft = ctx.createLinearGradient(0, baseY - Math.max(4, (bottom - top) * 0.24), 0, baseY);
+  const softH = Math.max(4, (bottom - top) * 0.24);
+  const baseSoft = ctx.createLinearGradient(0, baseY - softH, 0, baseY);
   baseSoft.addColorStop(0, css(shade, 0));
   baseSoft.addColorStop(1, css(darken(shade, 0.12), 0.32));
   ctx.fillStyle = baseSoft;
-  ctx.fillRect(-1000, baseY - Math.max(4, (bottom - top) * 0.24), 4000, Math.max(4, (bottom - top) * 0.24) + 2);
+  ctx.fillRect(-1000, baseY - softH, 4000, softH + 2);
   ctx.restore();
 }
 

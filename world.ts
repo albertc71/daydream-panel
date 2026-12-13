@@ -220,20 +220,22 @@ export type LifeKind =
 /** A piece of a place that moves on its own, drawn each frame on a depth layer. */
 export type Anim = { layer: LayerName; draw: (ctx: CanvasRenderingContext2D, t: number, s: Scene) => void };
 
+/** Optional resident walker target passed into a discovery reaction when that resident is present. */
+export type DiscoveryTarget = { x: number; y: number; speciesId: string; name: string };
+
 /** One interactive discovery prop attached to a place, triggered by tap or D. */
 export type Discovery = {
   id: string;
   label: string;
-  action: string;
-  beforeLine: string;
   afterLine: string;
   sound: "chime" | "bell" | "rock" | "boat" | "flowers";
+  resident?: { speciesId: string; afterLine: string };
   x: number;
   y: number;
   w: number;
   h: number;
   layer: LayerName;
-  draw: (ctx: CanvasRenderingContext2D, s: Scene, progress: number, hover: number, t: number) => void;
+  draw: (ctx: CanvasRenderingContext2D, s: Scene, progress: number, hover: number, t: number, target?: DiscoveryTarget | null) => void;
 };
 
 export type Scene = {
@@ -336,13 +338,19 @@ function paintBands(kind: Kind, H: number, u: number, horizon: number, ground: n
     case "observatory": return { front: tufts };
     case "isles":
     case "lavender":
-    case "jungle":
+    case "jungle": return { front: false };
     case "laundry":
+      return { far: [horizon - 18 * u, ground + 10 * u], mid: [ground - 46 * u, ground + 12 * u], near: [ground - 12 * u, H], front: false };
     case "post":
-    case "ferry": return { front: false };
+      return { far: [horizon - 14 * u, ground + 4], mid: [ground - 42 * u, ground + 14 * u], near: [ground - 2 * u, H], front: false };
     case "glass":
+      return { far: [horizon - 16 * u, H], mid: [ground - 42 * u, H], near: [ground - 2 * u, H], front: branch };
     case "books":
-    case "pear": return { front: branch };
+      return { far: [horizon - 28 * u, H], mid: [ground - 48 * u, ground + 14 * u], near: [ground - 2 * u, H], front: branch };
+    case "pear":
+      return { far: [horizon - 14 * u, H], mid: [ground - 20 * u, H], near: [horizon - 54 * u, H], front: branch };
+    case "ferry":
+      return { far: [horizon - 24 * u, H], mid: [ground - 40 * u, ground + 16 * u], near: [ground - 2 * u, H], front: false };
     default: return {};
   }
 }
@@ -501,6 +509,14 @@ function paintSky(ctx: CanvasRenderingContext2D, s: Scene, r: Rng) {
   g.addColorStop(1, css(L.horizon));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  if (s.aspect > 0.85) {
+    // Frame Tall's extra sky softly from the upper edge before painting stars and celestial glow.
+    const topBand = ctx.createLinearGradient(0, 0, 0, H * 0.28);
+    topBand.addColorStop(0, css(darken(L.top, L.dark ? 0.35 : 0.16), L.dark ? 0.32 : 0.18));
+    topBand.addColorStop(1, css(L.top, 0));
+    ctx.fillStyle = topBand;
+    ctx.fillRect(0, 0, W, H * 0.28);
+  }
 
   if (L.stars > 0) {
     const count = Math.round(110 * Math.min(1.2, L.stars) * (W / 276) * (horizon / (s.H0 * 0.6)));
@@ -569,14 +585,6 @@ function paintSky(ctx: CanvasRenderingContext2D, s: Scene, r: Rng) {
       ctx.fillStyle = peach;
       ctx.fillRect(0, horizon - 26 * s.u, W, 26 * s.u + 4);
     }
-  }
-  if (s.aspect > 0.85) {
-    // Frame Tall's extra sky softly from the upper edge while preserving true darkness at night.
-    const topBand = ctx.createLinearGradient(0, 0, 0, H * 0.28);
-    topBand.addColorStop(0, css(darken(L.top, L.dark ? 0.35 : 0.16), L.dark ? 0.32 : 0.18));
-    topBand.addColorStop(1, css(L.top, 0));
-    ctx.fillStyle = topBand;
-    ctx.fillRect(0, 0, W, H * 0.28);
   }
   ctx.globalAlpha = hidden ? 0.55 : 1;
   ctx.fillStyle = css(L.disc);

@@ -1,10 +1,9 @@
 // All 30 place discovery props and their local tap/keyboard reactions.
-// Each prop anchors to its place's landmark using a separate deterministic seed so
-// existing landmarks never move, stays clear of existing spots, and animates purely
-// in the shared draw loop without extra canvases, timers or actors.
+// Each prop attaches after a place's existing RNG draws so seeded landmarks never move,
+// keeps clear of same-layer spots, and animates purely in the shared draw loop.
 
-import { type RGB, TAU, css, darken, lighten, mix, rgb } from "./color";
-import type { Discovery, LayerName, Scene } from "./world";
+import { type RGB, TAU, css, rgb } from "./color";
+import type { DiscoveryTarget, LayerName, Scene } from "./world";
 
 export type DiscoveryAnchor = {
   x: number;
@@ -13,56 +12,60 @@ export type DiscoveryAnchor = {
   altX?: number;
   altY?: number;
   scale?: number;
+  ignoreWater?: boolean;
 };
 
 type Meta = {
   label: string;
-  action: string;
-  beforeLine: string;
   afterLine: string;
   w: number;
   h: number;
   sound: "chime" | "bell" | "rock" | "boat" | "flowers";
+  resident?: { speciesId: string; afterLine: string };
 };
 
 const META: Record<string, Meta> = {
-  lake: { label: "the tracks", action: "Follow the tracks", beforeLine: "Two sets of tracks stop at the dock.", afterLine: "Two rabbits peek over the edge, one barely tall enough.", w: 22, h: 16, sound: "rock" },
-  square: { label: "the croissant", action: "Tap the croissant", beforeLine: "The bakery window still glows.", afterLine: "The croissant smiles through the glass.", w: 18, h: 15, sound: "chime" },
-  sakura: { label: "the basket", action: "Open the basket", beforeLine: "A blossom picnic has two empty cups.", afterLine: "Two rabbits claim their seats in the basket.", w: 26, h: 16, sound: "rock" },
-  seaside: { label: "the deckchair", action: "Tap the deckchair", beforeLine: "A gull left its striped chair empty.", afterLine: "A crab borrows the seat and the sunhat.", w: 18, h: 18, sound: "chime" },
-  rooftops: { label: "the little sock", action: "Tap the little sock", beforeLine: "Two big socks and one tiny sock hang above the city.", afterLine: "A ladybird pokes out of the smallest sock.", w: 24, h: 16, sound: "chime" },
-  shrine: { label: "the wishes", action: "Nudge the wishes", beforeLine: "Two wooden wishes hang at different heights.", afterLine: "Two tiny hearts rise between them.", w: 22, h: 18, sound: "chime" },
-  meadow: { label: "the crown", action: "Tap the crown", beforeLine: "A daisy crown rests on the fence.", afterLine: "A ladybird tries on a single daisy.", w: 20, h: 14, sound: "flowers" },
-  snow: { label: "the mittens", action: "Tap the mittens", beforeLine: "The snowman has two spare mittens.", afterLine: "Each mitten warms a little rabbit.", w: 20, h: 16, sound: "rock" },
-  isles: { label: "the ladder", action: "Tap the ladder", beforeLine: "The ladder stops one rung short.", afterLine: "A cloud volunteers to be the bottom step.", w: 16, h: 24, sound: "chime" },
-  autumn: { label: "the leaf boat", action: "Rock the leaf boat", beforeLine: "An acorn has a whole leaf boat to itself.", afterLine: "Two stowaways pop up beside the captain.", w: 24, h: 16, sound: "boat" },
-  bamboo: { label: "the beetle ladder", action: "Tap the beetle ladder", beforeLine: "A beetle waits on the first rung.", afterLine: "Another beetle brings a flower from the top.", w: 14, h: 22, sound: "rock" },
-  lavender: { label: "the postbox", action: "Tap the postbox", beforeLine: "This postbox is barely bigger than a bee.", afterLine: "A bee delivers a daisy instead of a letter.", w: 18, h: 18, sound: "chime" },
-  desert: { label: "the sunhat", action: "Tip the sunhat", beforeLine: "The cactus is shading its eyes.", afterLine: "A flower opens on each arm.", w: 18, h: 22, sound: "flowers" },
-  jungle: { label: "the hammock", action: "Rock the hammock", beforeLine: "A frog rests on a leaf under the falls.", afterLine: "The frog blows two sleepy bubbles.", w: 24, h: 16, sound: "boat" },
-  ginkgo: { label: "the bookmark", action: "Tap the bookmark", beforeLine: "A golden fan leaf marks the page.", afterLine: "The leaf smiles back at the reader.", w: 20, h: 15, sound: "chime" },
-  observatory: { label: "the teacup", action: "Aim the teacup", beforeLine: "A telescope has a teacup for a lens.", afterLine: "Two smiling stars appear at the rim.", w: 20, h: 18, sound: "chime" },
-  station: { label: "the suitcase", action: "Tap the suitcase", beforeLine: "The bench holds an acorn’s suitcase.", afterLine: "Its owner appears with a tiny wooden ticket.", w: 20, h: 16, sound: "rock" },
-  onsen: { label: "the duck", action: "Tap the duck", beforeLine: "A rubber duck wears a folded towel.", afterLine: "A second duck arrives in a smaller towel.", w: 20, h: 14, sound: "boat" },
-  beach: { label: "the shell", action: "Tap the shell", beforeLine: "A shell doubles as a mailbox.", afterLine: "A red crab delivers a wooden love note.", w: 20, h: 18, sound: "chime" },
-  canyon: { label: "the pebble", action: "Tap the pebble", beforeLine: "A little balancing rock wears a bandanna.", afterLine: "A hat lands on the top stone.", w: 18, h: 18, sound: "rock" },
-  canal: { label: "the flowerpot", action: "Tap the flowerpot", beforeLine: "A flowerpot rides a toy barge.", afterLine: "Two daisies open above the cargo.", w: 22, h: 16, sound: "boat" },
-  market: { label: "the dumpling", action: "Tap the dumpling", beforeLine: "A dumpling lantern hangs between the stalls.", afterLine: "The dumpling opens its eyes and smiles.", w: 18, h: 18, sound: "chime" },
-  garden: { label: "the tiny cup", action: "Tap the tiny cup", beforeLine: "Two cups sit together on the tea tray.", afterLine: "Their steam curls into a heart.", w: 22, h: 15, sound: "chime" },
-  mushroom: { label: "the boots", action: "Tap the boots", beforeLine: "Two boots wait outside a mushroom door.", afterLine: "Two rabbits pop out, one per boot.", w: 18, h: 16, sound: "rock" },
-  laundry: { label: "the dryer", action: "Tap the dryer", beforeLine: "Something’s still turning in the dryer.", afterLine: "A freshly washed sock lands on a peg nearby.", w: 26, h: 24, sound: "chime" },
-  post: { label: "the postbox", action: "Tap the postbox", beforeLine: "The flag is up. Who sent a letter?", afterLine: "A heart-stamped letter hops into the sorting tray.", w: 20, h: 22, sound: "chime" },
-  glass: { label: "the seedling", action: "Tap the seedling", beforeLine: "One sleepy bud is still folded shut.", afterLine: "A little sun flower opens its eyes.", w: 18, h: 20, sound: "flowers" },
-  books: { label: "the open book", action: "Tap the open book", beforeLine: "A page is rustling outside.", afterLine: "A curious bookmark peeks over the top of the page.", w: 22, h: 18, sound: "chime" },
-  pear: { label: "the basket", action: "Tap the basket", beforeLine: "Is that a pear or a very small bird?", afterLine: "The pear in the middle has a face.", w: 24, h: 18, sound: "rock" },
-  ferry: { label: "the pier bell", action: "Tap the pier bell", beforeLine: "One boat is still out on the lake.", afterLine: "The bell sends a ring of starlight across the pier.", w: 20, h: 22, sound: "bell" },
+  lake: { label: "the tracks", afterLine: "Two rabbits peek over the edge, one barely tall enough.", w: 22, h: 16, sound: "rock" },
+  square: { label: "the croissant", afterLine: "The croissant smiles through the glass.", w: 18, h: 15, sound: "chime" },
+  sakura: { label: "the basket", afterLine: "Two rabbits claim their seats in the basket.", w: 26, h: 16, sound: "rock" },
+  seaside: { label: "the deckchair", afterLine: "A crab borrows the seat and the sunhat.", w: 18, h: 18, sound: "chime" },
+  rooftops: { label: "the little sock", afterLine: "A ladybird pokes out of the smallest sock.", w: 24, h: 16, sound: "chime" },
+  shrine: { label: "the wishes", afterLine: "Two tiny hearts rise between them.", w: 22, h: 18, sound: "chime" },
+  meadow: { label: "the crown", afterLine: "A ladybird tries on a single daisy.", w: 20, h: 14, sound: "flowers" },
+  snow: { label: "the mittens", afterLine: "Each mitten warms a little rabbit.", w: 20, h: 16, sound: "rock" },
+  isles: { label: "the ladder", afterLine: "A cloud volunteers to be the bottom step.", w: 16, h: 24, sound: "chime" },
+  autumn: { label: "the leaf boat", afterLine: "Two stowaways pop up beside the captain.", w: 24, h: 16, sound: "boat" },
+  bamboo: { label: "the beetle ladder", afterLine: "Another beetle brings a flower from the top.", w: 14, h: 22, sound: "rock" },
+  lavender: { label: "the postbox", afterLine: "A bee delivers a daisy instead of a letter.", w: 18, h: 18, sound: "chime" },
+  desert: { label: "the sunhat", afterLine: "A flower opens on each arm.", w: 18, h: 22, sound: "flowers" },
+  jungle: { label: "the hammock", afterLine: "The frog blows two sleepy bubbles.", w: 24, h: 16, sound: "boat" },
+  ginkgo: { label: "the bookmark", afterLine: "The leaf smiles back at the reader.", w: 20, h: 15, sound: "chime" },
+  observatory: { label: "the teacup", afterLine: "Two smiling stars appear at the rim.", w: 20, h: 18, sound: "chime" },
+  station: { label: "the suitcase", afterLine: "Its owner appears with a tiny wooden ticket.", w: 20, h: 16, sound: "rock" },
+  onsen: { label: "the duck", afterLine: "A second duck arrives in a smaller towel.", w: 20, h: 14, sound: "boat" },
+  beach: { label: "the shell", afterLine: "A red crab delivers a wooden love note.", w: 20, h: 18, sound: "chime" },
+  canyon: { label: "the pebble", afterLine: "A hat lands on the top stone.", w: 18, h: 18, sound: "rock" },
+  canal: { label: "the flowerpot", afterLine: "Two daisies open above the cargo.", w: 22, h: 16, sound: "boat" },
+  market: { label: "the dumpling", afterLine: "The dumpling opens its eyes and smiles.", w: 18, h: 18, sound: "chime" },
+  garden: { label: "the tiny cup", afterLine: "Their steam curls into a heart.", w: 22, h: 15, sound: "chime" },
+  mushroom: { label: "the boots", afterLine: "Two rabbits pop out, one per boot.", w: 18, h: 16, sound: "rock" },
+  laundry: { label: "the dryer", afterLine: "A freshly washed sock lands on a peg nearby.", w: 26, h: 24, sound: "chime", resident: { speciesId: "peg", afterLine: "The missing sock lands on Peg’s spines." } },
+  post: { label: "the postbox", afterLine: "A heart-stamped letter hops into the sorting tray.", w: 20, h: 22, sound: "chime", resident: { speciesId: "clack", afterLine: "The letter takes the short route to Clack’s claw." } },
+  glass: { label: "the seedling", afterLine: "A little sun flower opens its eyes.", w: 18, h: 20, sound: "flowers", resident: { speciesId: "basil", afterLine: "A little sun opens its eyes beside Basil." } },
+  books: { label: "the open book", afterLine: "A curious bookmark peeks over the top of the page.", w: 22, h: 18, sound: "chime", resident: { speciesId: "nib", afterLine: "A bookmark peeks over the top of the page beside Nib." } },
+  pear: { label: "the basket", afterLine: "The pear in the middle has a face.", w: 24, h: 18, sound: "rock", resident: { speciesId: "pippin", afterLine: "The pear in the middle smiles at Pippin." } },
+  ferry: { label: "the pier bell", afterLine: "The bell sends a ring of starlight across the pier.", w: 20, h: 22, sound: "bell", resident: { speciesId: "skim", afterLine: "The bell sends a ring of starlight out to Skim." } },
 };
 
-function overlapsSpot(s: Scene, x: number, y: number, w: number, h: number): boolean {
-  // Include a sideways margin so parallax pan extremes never slide a front/mid/far spot behind the prop.
-  const panPad = 12 * s.u;
+function overlapsSpot(s: Scene, x: number, y: number, w: number, h: number, layer: LayerName, ignoreWater: boolean): boolean {
+  const panPad = 4 * s.u;
   for (const sp of s.spots) {
-    if (Math.abs(x - sp.x) < (w + sp.w) * 0.5 + panPad && Math.abs(y - sp.y) < (h + sp.h) * 0.5 + 4 * s.u) return true;
+    const spLayer = sp.layer ?? "near";
+    // Only reject overlaps with same-layer or front spots so background shops and water never displace a landmark prop.
+    if (spLayer !== layer && spLayer !== "front") continue;
+    if (ignoreWater && sp.kind === "water") continue;
+    const pad = spLayer === layer ? 2 * s.u : panPad;
+    if (Math.abs(x - sp.x) < (w + sp.w) * 0.5 + pad && Math.abs(y - sp.y) < (h + sp.h) * 0.5 + 2 * s.u) return true;
   }
   return false;
 }
@@ -76,7 +79,7 @@ function clampPos(s: Scene, x: number, y: number, w: number, h: number): [number
   ];
 }
 
-/** Place a discovery prop clear of older targets, using an alternate position in tight views. */
+/** Place a discovery prop at its landmark, nudging only if a same-layer or front spot overlaps it. */
 export function attachDiscovery(s: Scene, id: string, anchor: DiscoveryAnchor) {
   const m = META[id];
   if (!m) return;
@@ -84,26 +87,17 @@ export function attachDiscovery(s: Scene, id: string, anchor: DiscoveryAnchor) {
   const w = m.w * s.u * k;
   const h = m.h * s.u * k;
   const layer: LayerName = anchor.layer ?? "near";
+  const ignoreWater = !!anchor.ignoreWater;
   let [x, y] = clampPos(s, anchor.x, anchor.y, w, h);
-  if (overlapsSpot(s, x, y, w, h)) {
+  if (overlapsSpot(s, x, y, w, h, layer, ignoreWater)) {
     const candidates: [number, number][] = [];
     if (anchor.altX !== undefined) candidates.push(clampPos(s, anchor.altX, anchor.altY ?? y, w, h));
-    const ys = [
-      y,
-      s.groundTop + 4 * s.u,
-      s.bandTop + 2 * s.u,
-      s.bandBottom - 3 * s.u,
-      s.H - Math.max(8 * s.u, h * 0.55),
-      s.groundTop - 12 * s.u,
-    ];
-    const xs = [0.16, 0.28, 0.4, 0.5, 0.6, 0.72, 0.84];
-    for (const cy of ys) {
-      for (const fx of xs) candidates.push(clampPos(s, s.W * fx, cy, w, h));
-    }
+    for (const dx of [-18, 18, -32, 32, -48, 48]) candidates.push(clampPos(s, anchor.x + dx * s.u, y, w, h));
+    for (const fx of [0.2, 0.35, 0.5, 0.65, 0.8]) candidates.push(clampPos(s, s.W * fx, y, w, h));
     let best: [number, number] | null = null;
     let bestDist = Infinity;
     for (const [cx, cy] of candidates) {
-      if (overlapsSpot(s, cx, cy, w, h)) continue;
+      if (overlapsSpot(s, cx, cy, w, h, layer, ignoreWater)) continue;
       const dist = Math.hypot(cx - anchor.x, cy - anchor.y);
       if (dist < bestDist) {
         bestDist = dist;
@@ -115,16 +109,15 @@ export function attachDiscovery(s: Scene, id: string, anchor: DiscoveryAnchor) {
   s.discovery = {
     id,
     label: m.label,
-    action: m.action,
-    beforeLine: m.beforeLine,
     afterLine: m.afterLine,
     sound: m.sound,
+    resident: m.resident,
     x,
     y,
     w,
     h,
     layer,
-    draw: (ctx, scene, progress, hover, t) => drawDiscovery(ctx, scene, id, x, y, k, progress, hover, t),
+    draw: (ctx, scene, progress, hover, t, target) => drawDiscovery(ctx, scene, id, x, y, k, progress, hover, t, target ?? null),
   };
 }
 
@@ -330,7 +323,7 @@ function drawHoverRim(ctx: CanvasRenderingContext2D, s: Scene, x: number, y: num
   ctx.restore();
 }
 
-function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: number, y: number, k: number, p: number, hover: number, t: number) {
+function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: number, y: number, k: number, p: number, hover: number, _t: number, target: DiscoveryTarget | null) {
   const u = s.u * k;
   const m = META[id];
   if (!m) return;
@@ -341,11 +334,11 @@ function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: n
 
   switch (id) {
     case "lake": {
-      // Paw tracks approaching dock edge; two rabbits peek up.
+      // Paw tracks approaching the real dock edge; two rabbits peek up over it.
       ctx.fillStyle = ink(s, 0x5c7ca8, 0.55);
       for (let i = 0; i < 4; i++) {
-        const tx = -9 * u + i * 3.2 * u;
-        const ty = 4 * u - (i % 2) * 1.4 * u;
+        const tx = -8 * u + i * 2.8 * u;
+        const ty = 5.5 * u - (i % 2) * 1.4 * u;
         ctx.beginPath();
         ctx.arc(tx, ty, 0.85 * u, 0, TAU);
         ctx.fill();
@@ -353,15 +346,10 @@ function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: n
       if (p > 0.01) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, p * 2);
-        rabbit(ctx, s, -1.5 * u, 2 * u - 5.2 * u * pop, 3.2 * u);
-        rabbit(ctx, s, 4.5 * u, 3.4 * u - 3.6 * u * pop, 2.3 * u);
+        rabbit(ctx, s, -1.8 * u, 1.5 * u - 5 * u * pop, 3 * u);
+        rabbit(ctx, s, 4 * u, 2.8 * u - 3.4 * u * pop, 2.2 * u);
         ctx.restore();
       }
-      // Dock rail bar in front so rabbits peek over it.
-      ctx.fillStyle = ink(s, 0x7a4e36, 0.85);
-      ctx.fillRect(-8 * u, 0.5 * u, 16 * u, 2.2 * u);
-      ctx.fillRect(-6.5 * u, 2.5 * u, 1.8 * u, 3.5 * u);
-      ctx.fillRect(4.7 * u, 2.5 * u, 1.8 * u, 3.5 * u);
       break;
     }
     case "square": {
@@ -988,13 +976,15 @@ function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: n
       ctx.arc(-3.2 * u, 0.5 * u, 4.6 * u, 0, TAU);
       ctx.fill();
       ctx.stroke();
-      // Wooden peg beside dryer.
+      // Wooden peg beside dryer; arcs toward Peg when present.
       ctx.fillStyle = ink(s, 0xc89056, 0.7);
       ctx.fillRect(8.5 * u, -2 * u, 1.8 * u, 9.5 * u);
       if (p > 0.01) {
+        const endX = target ? Math.max(-40 * u, Math.min(40 * u, target.x - x)) : 9.4 * u;
+        const endY = target ? Math.max(-18 * u, Math.min(18 * u, target.y - y - 10 * u)) : -3 * u;
         const arc = Math.sin(p * Math.PI);
-        const sx = -3.2 * u + 12.6 * u * p;
-        const sy = 0.5 * u - 3.5 * u * p - 7 * u * arc;
+        const sx = -3.2 * u + (endX + 3.2 * u) * p;
+        const sy = 0.5 * u + (endY - 0.5 * u) * p - 7 * u * arc;
         sock(ctx, s, sx, sy, 3.2 * u, p * TAU * 0.95);
       }
       break;
@@ -1018,12 +1008,14 @@ function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: n
       ctx.fillRect(-0.5 * u, -4.8 * u, 1 * u, 4.8 * u);
       ctx.fillRect(0, -4.8 * u, 3 * u, 2 * u);
       ctx.restore();
-      // Sorting tray.
+      // Sorting tray; letter arcs toward Clack when present.
       ctx.fillStyle = ink(s, 0xc89660, 0.7);
       ctx.fillRect(3.5 * u, 5.2 * u, 7.5 * u, 2.4 * u);
       if (p > 0.01) {
+        const endX = target ? Math.max(-40 * u, Math.min(40 * u, target.x - x)) : 7 * u;
+        const endY = target ? Math.max(-18 * u, Math.min(18 * u, target.y - y - 8 * u)) : 4 * u;
         const arc = Math.sin(p * Math.PI);
-        letter(ctx, s, -4.5 * u + 11.5 * u * p, -2.5 * u + 6.5 * u * p - 7.5 * u * arc, 2.8 * u, -0.25 * (1 - p));
+        letter(ctx, s, -4.5 * u + (endX + 4.5 * u) * p, -2.5 * u + (endY + 2.5 * u) * p - 7.5 * u * arc, 2.8 * u, -0.25 * (1 - p));
       }
       break;
     }
@@ -1167,7 +1159,7 @@ function drawDiscovery(ctx: CanvasRenderingContext2D, s: Scene, id: string, x: n
         ctx.ellipse(1.5 * u, -2.5 * u, ringR, ringR * 0.68, 0, 0, TAU);
         ctx.stroke();
         for (let i = 0; i < 3; i++) {
-          const ang = t * 1.2 + (i * TAU) / 3;
+          const ang = p * 1.4 + (i * TAU) / 3;
           star(ctx, 1.5 * u + Math.cos(ang) * ringR, -2.5 * u + Math.sin(ang) * ringR * 0.68, 1.8 * u, [255, 246, 178]);
         }
       }
