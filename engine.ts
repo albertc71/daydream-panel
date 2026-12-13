@@ -43,6 +43,15 @@ type Splash = { x: number; y: number; age: number; layer: LayerName; size: numbe
 type Jumper = { x: number; y: number; dir: number; age: number; life: number; len: number; color: RGB; layer: LayerName };
 type Streak = { x: number; y: number; vx: number; vy: number; age: number; life: number };
 
+export const SCENE_KEYS: ReadonlyMap<string, string> = new Map([
+  ["Enter", "idea"], [" ", "idea"],
+  ["n", "new"], ["N", "new"],
+  ["t", "hour"], ["T", "hour"],
+  ["w", "weather"], ["W", "weather"],
+  ["s", "surprise"], ["S", "surprise"],
+  ["ArrowLeft", "pan"], ["ArrowRight", "pan"],
+]);
+
 const FRAME = 1000 / 30;
 const SURPRISE_FIRST = [35, 70];
 const SURPRISE_EVERY = [150, 330];
@@ -306,29 +315,23 @@ export class Daydream implements Stage {
   /** A key pressed while the scene has focus; true when it did something. */
   key(key: string): boolean {
     this.audio.unlock();
-    switch (key) {
-      case "Enter":
-      case " ":
+    switch (SCENE_KEYS.get(key)) {
+      case "idea":
         this.speak();
         return true;
-      case "n":
-      case "N":
+      case "new":
         this.newScene(true, true);
         return true;
-      case "t":
-      case "T":
+      case "hour":
         this.nextHour(key === "T" ? -1 : 1);
         return true;
-      case "w":
-      case "W":
+      case "weather":
         this.nextWeather();
         return true;
-      case "s":
-      case "S":
+      case "surprise":
         this.surpriseNow();
         return true;
-      case "ArrowLeft":
-      case "ArrowRight":
+      case "pan":
         this.aim = key === "ArrowLeft" ? -1 : 1;
         this.aimHold = 3;
         return true;
@@ -1540,7 +1543,11 @@ export class Daydream implements Stage {
     this.aspect = aspect;
     this.H = Math.round(W * aspect);
     this.sizeCanvas();
-    this.replaceScene(this.scene);
+    this.replaceScene(this.current);
+    if (this.deferred) {
+      this.resetForScene(this.deferred.fresh);
+      this.deferred = null;
+    }
     this.audio.setScene(this.scene);
     const band = (y: number) => this.scene.bandTop + ((y - bandTop) / Math.max(1, bandBottom - bandTop)) * (this.scene.bandBottom - this.scene.bandTop);
     for (const w of this.walkers) {
@@ -1551,7 +1558,6 @@ export class Daydream implements Stage {
         w.goal.x *= fx;
         w.goal.y = band(w.goal.y);
       }
-      w.look = lookOf(w.raw, this.scene.tint);
     }
     for (const t of this.treats) {
       t.x *= fx;
@@ -1567,13 +1573,15 @@ export class Daydream implements Stage {
       b.y = band(b.y);
     }
     this.fade = null;
-    if (this.active) this.draw();
+    // Resizing clears the bitmap even when this view is paused beside the stage.
+    this.draw();
     this.report();
   }
 
   private replaceScene(spec: SceneSpec) {
     // Running surprises capture the scene object. Keep that identity, not its obsolete surfaces.
     Object.assign(this.scene, makeScene(spec, this.W, this.aspect, this.dpr));
+    for (const w of this.walkers) w.look = lookOf(w.raw, this.scene.tint);
     this.drifter = new Drifter(this.scene);
     this.weather = new WeatherFx(this.scene);
     this.life = this.newLife();
@@ -1602,9 +1610,7 @@ export class Daydream implements Stage {
     this.tellScene();
   }
 
-  private paintScene(spec: SceneSpec, fresh: boolean, announce: boolean) {
-    this.replaceScene(spec);
-    const next = this.scene;
+  private resetForScene(fresh: boolean) {
     if (fresh) {
       this.sprouts = [];
       this.builds = [];
@@ -1612,16 +1618,20 @@ export class Daydream implements Stage {
       for (const w of this.walkers) w.target = null;
     }
     for (const w of this.walkers) {
-      w.look = lookOf(w.raw, next.tint);
       if (w.state === "seek" || w.state === "eat" || (fresh && w.state === "goto")) {
         w.state = "idle";
         w.goal = null;
         w.timer = 1;
       }
     }
-    this.audio.setScene(next, announce);
+  }
+
+  private paintScene(spec: SceneSpec, fresh: boolean, announce: boolean) {
+    this.replaceScene(spec);
+    this.resetForScene(fresh);
+    this.audio.setScene(this.scene, announce);
     this.draw();
-    if (announce) this.moment(next.name, 5);
+    if (announce) this.moment(this.scene.name, 5);
     else this.report();
   }
 

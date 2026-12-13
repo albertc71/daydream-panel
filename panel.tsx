@@ -23,6 +23,9 @@ type LayoutId = (typeof LAYOUTS)[number]["id"];
 /** The layout the panel opens in until the captain picks another, which the store then keeps. */
 const DEFAULT_LAYOUT: LayoutId = "tall";
 
+/** Bound the first layout read so a stalled store cannot hold the rail and its commands indefinitely. */
+const LAYOUT_WAIT_MS = 250;
+
 const layoutOf = (id: unknown) => LAYOUTS.find((l) => l.id === id) ?? LAYOUTS.find((l) => l.id === DEFAULT_LAYOUT) ?? LAYOUTS[0];
 
 const savedLayout = (value: unknown) => LAYOUTS.find((l) => l.id === value)?.id;
@@ -51,6 +54,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
   const refresh = useRef<() => void>(() => {});
   const collapsedRef = useRef(collapsed);
   const ownsScene = useRef(false);
+  const stageVisits = useRef(0);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -74,6 +78,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
         visibility();
         return;
       }
+      clearTimeout(layoutFallback);
       const engine = new Daydream(canvas, {
         caption: setCaption,
         spark: setSpark,
@@ -88,12 +93,17 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
       visibility();
       if (ownsScene.current) attach(engine);
     };
+    const layoutFallback = window.setTimeout(fit, LAYOUT_WAIT_MS);
     const fitSoon = () => {
+      // The observer also reports the initial size, often before the saved layout arrives.
+      if (!engineRef.current && choice.latest() === undefined) return;
       cancelAnimationFrame(fitFrame);
       fitFrame = requestAnimationFrame(fit);
     };
     refresh.current = fit;
+    stageVisits.current = 0;
     const stop = watchStage(cards, store, () => {
+      stageVisits.current++;
       ownsScene.current = false;
       attach(null);
       visibility();
@@ -112,7 +122,6 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
         attach(engine);
       }
     });
-    // A prompt layout reply starts the view directly. A stalled read cannot hold up the rail.
     fitSoon();
     const resize = new ResizeObserver(fitSoon);
     resize.observe(frame);
@@ -128,6 +137,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
       stop();
       resize.disconnect();
       seen.disconnect();
+      clearTimeout(layoutFallback);
       cancelAnimationFrame(fitFrame);
       document.removeEventListener("visibilitychange", visibility);
       attach(null);
@@ -142,12 +152,18 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
     if (choice.latest() !== undefined || engineRef.current) refresh.current();
   }, [collapsed, choice.value]);
 
-  const showFull = () => run((engine) => {
-    const { kind, hour, weather, seed } = engine.current;
-    void store.set(SCENE_KEY, { kind, hour, weather, seed }).catch(() => {}).then(() => {
-      if (engineRef.current === engine && ownsScene.current) void cards.emit({ ...STAGE_CARD });
+  const showFull = () => {
+    // An early press can wait for startup, but must not reopen a stage that has since closed.
+    const visit = stageVisits.current;
+    if (visit && !ownsScene.current) return;
+    run((engine) => {
+      if (visit !== stageVisits.current) return;
+      const { kind, hour, weather, seed } = engine.current;
+      void store.set(SCENE_KEY, { kind, hour, weather, seed }).catch(() => {}).then(() => {
+        if (engineRef.current === engine && ownsScene.current && visit === stageVisits.current) void cards.emit({ ...STAGE_CARD });
+      });
     });
-  });
+  };
 
   useEffect(() => asks.subscribe((button) => {
     if (button === "new-scene") run((engine) => engine.newScene(true, true));

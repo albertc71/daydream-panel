@@ -1,7 +1,7 @@
 import type { PanelKeys } from "@infinitary/contracts";
 import { IconButton } from "@infinitary/ui";
 import type { ReactNode } from "react";
-import type { Daydream, Spark } from "./engine";
+import { type Daydream, SCENE_KEYS, type Spark } from "./engine";
 
 /** Every control is 28 px, the rail's row height, on the rail and in full screen alike. */
 const SIZE = 28;
@@ -160,7 +160,7 @@ export function IdeaTools({ engine, keys, spark, draft }: IdeaAct) {
   );
 }
 
-/** The scene's own keys, shared by the rail and full screen; true when the key did something. */
+/** Both views consume recognised keys even when their actions must wait for a scene. */
 export function sceneKey(key: string, run: SceneAct["run"], act: { toggleMusic: () => void; toggleSound: () => void; full?: () => void }) {
   if (key === "m" || key === "M") {
     act.toggleMusic();
@@ -174,7 +174,7 @@ export function sceneKey(key: string, run: SceneAct["run"], act: { toggleMusic: 
     act.full();
     return true;
   }
-  if (!["Enter", " ", "n", "N", "t", "T", "w", "W", "s", "S", "ArrowLeft", "ArrowRight"].includes(key)) return false;
+  if (!SCENE_KEYS.has(key)) return false;
   run((engine) => engine.key(key));
   return true;
 }
