@@ -1269,6 +1269,18 @@ export class SoundFxEngine {
       case "star-hop":
         [73, 76, 80, 85].forEach((m, i) => this.core.playLead("moonBell", mtof(m), now + i * 0.065, 0.85, 0.28, pan + (i - 1.5) * 0.1, out));
         break;
+      case "visit-umbrella":
+        this.noise("pink", "bandpass", 1050, 1950, 2.0, 0.2, 0.17, pan, 0, 0.28);
+        this.tone(420, 680, 0.1, 0.15, "sine", pan, 0.05, 0.24);
+        break;
+      case "visit-petal-hat":
+        this.noise("pink", "bandpass", 1500, 2700, 2.2, 0.22, 0.16, pan, 0, 0.3);
+        this.core.playLead("harp", mtof(81), now + 0.05, 0.5, 0.26, pan, out);
+        break;
+      case "visit-snow-pat":
+        this.noise("white", "bandpass", 2000, 950, 1.5, 0.16, 0.16, pan, 0, 0.22);
+        this.core.playLead("musicbox", mtof(86), now + 0.06, 0.55, 0.24, pan, out);
+        break;
       default:
         this.core.playLead("celesta", mtof(79), now, 0.45, 0.28, pan, out);
         break;

@@ -1,6 +1,6 @@
 // Procedural Web Audio soundtrack composer for every Daydream scene.
-// 30 bespoke 8-bar evolving A/B scene scores with voice-led pads, 6+ motifs per place,
-// and brief ducked arrival motifs for PR #11's interactive stories and visitor scenes.
+// 30 bespoke 8-bar evolving A/B scene scores with voice-led pads, 6 motifs per place,
+// and brief ducked arrival motifs for interactive stories and visitor scenes.
 
 import {
   type BassStyle,
@@ -120,7 +120,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
       { bass: -3, notes: [-3, 0, 4, 7] },
       { bass: -5, notes: [-5, 0, 4, 7] },
       { bass: 4, notes: [4, 7, 11, 14] },
-      { bass: 2, notes: [2, 6, 9, 13] },
+      { bass: 2, notes: [2, 6, 9, 14] },
       { bass: -3, notes: [-3, 0, 4, 11] },
       { bass: -5, notes: [-5, 2, 4, 9] },
     ],
@@ -262,7 +262,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
       { bass: -3, notes: [-3, 0, 4, 7, 11] },
       { bass: -5, notes: [-5, 0, 4, 7, 11] },
       { bass: 4, notes: [4, 7, 11, 14] },
-      { bass: 2, notes: [2, 6, 9, 13] },
+      { bass: 2, notes: [2, 6, 9, 14] },
       { bass: 0, notes: [0, 4, 7, 11, 14] },
       { bass: -5, notes: [-5, 2, 6, 11] },
     ],
@@ -725,7 +725,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
       { bass: 3, notes: [3, 7, 10, 14] },
       { bass: 5, notes: [0, 5, 8, 12] },
       { bass: -4, notes: [-4, 0, 3, 7, 14] },
-      { bass: -2, notes: [-2, 2, 5, 9] },
+      { bass: -2, notes: [-2, 2, 5, 10] },
     ],
     lead: "rhodes",
     accompInst: "rhodes",
@@ -924,7 +924,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
     sparkle: 0.32,
   },
 
-  // 25. Cloud laundry (NEW) — Bb Mixolydian 78 bpm 6/8 sunlit lilt, nylon pluck, felt piano & celesta glint
+  // 25. Cloud laundry — Bb Mixolydian 78 bpm 6/8 sunlit lilt, nylon pluck, felt piano & celesta glint
   laundry: {
     kind: "laundry",
     root: 70, // Bb4
@@ -960,22 +960,22 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
     sparkle: 0.42,
   },
 
-  // 26. Tide post (NEW) — D Major 9 / Mixolydian 82 bpm 4/4 coastal swing, nylon guitar strum & warm Rhodes
+  // 26. Tide post — D Major 9 82 bpm 4/4 coastal swing, nylon guitar strum & warm Rhodes
   post: {
     kind: "post",
     root: 62, // D4
-    scale: MIXOLYDIAN,
+    scale: MAJOR,
     bpm: 82,
     stepsPerBar: 8,
     chords: [
       { bass: 0, notes: [0, 4, 7, 11, 14] },
-      { bass: -2, notes: [-2, 2, 5, 10] },
+      { bass: 2, notes: [2, 5, 9, 14] },
       { bass: 5, notes: [0, 5, 9, 14] },
       { bass: 7, notes: [2, 7, 11, 14] },
       { bass: -3, notes: [-3, 0, 4, 7, 11] },
       { bass: 2, notes: [2, 5, 9, 14] },
       { bass: 5, notes: [0, 5, 9, 12] },
-      { bass: 7, notes: [2, 7, 10, 14] },
+      { bass: 7, notes: [2, 7, 11, 14] },
     ],
     lead: "nylonGuitar",
     bLead: "rhodes",
@@ -996,7 +996,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
     sparkle: 0.28,
   },
 
-  // 27. Glasshouse (NEW) — A Lydian 62 bpm 3/4 humid botanical nocturne, felt piano, glass-harp droplets & strings
+  // 27. Glasshouse — A Lydian 62 bpm 3/4 humid botanical nocturne, felt piano, glass-harp droplets & strings
   glass: {
     kind: "glass",
     root: 69, // A4
@@ -1008,7 +1008,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
       { bass: 2, notes: [2, 6, 9, 14] },
       { bass: 4, notes: [4, 7, 11, 14] },
       { bass: -3, notes: [-3, 0, 4, 11] },
-      { bass: 6, notes: [2, 6, 9, 13] },
+      { bass: 6, notes: [2, 6, 9, 14] },
       { bass: 4, notes: [4, 7, 11, 14] },
       { bass: 2, notes: [2, 6, 11, 14] },
       { bass: 0, notes: [0, 4, 7, 14] },
@@ -1032,7 +1032,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
     sparkle: 0.46,
   },
 
-  // 28. Bookshop (NEW) — F Major 9 / D Dorian 70 bpm 3/4 cozy winter fireside jazz-waltz, felt piano & wooden flute
+  // 28. Bookshop — F Major 9 70 bpm 3/4 cozy winter fireside jazz-waltz, felt piano & wooden flute
   books: {
     kind: "books",
     root: 65, // F4
@@ -1043,15 +1043,15 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
       { bass: 0, notes: [0, 4, 7, 11, 14] },
       { bass: -3, notes: [-3, 0, 4, 7, 14] },
       { bass: 2, notes: [2, 5, 9, 12] },
-      { bass: 7, notes: [2, 7, 10, 14] },
+      { bass: 7, notes: [2, 7, 11, 14] },
       { bass: 5, notes: [0, 5, 9, 12, 16] },
       { bass: 4, notes: [4, 7, 11, 14] },
       { bass: 2, notes: [2, 5, 9, 14] },
-      { bass: 7, notes: [2, 5, 10, 14] },
+      { bass: 7, notes: [2, 5, 11, 14] },
     ],
     lead: "feltPiano",
     bLead: "flute",
-    accompInst: "flute",
+    accompInst: "feltPiano",
     accomp: "waltz",
     pad: "warm",
     bass: "pizzicato",
@@ -1068,7 +1068,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
     sparkle: 0.24,
   },
 
-  // 29. Pear orchard (NEW) — C Lydian-folk 76 bpm 6/8 golden pastoral jig-lilt, marimba, flute & harp swells
+  // 29. Pear orchard — C Lydian-folk 76 bpm 6/8 golden pastoral jig-lilt, marimba, flute & harp swells
   pear: {
     kind: "pear",
     root: 60, // C4
@@ -1081,12 +1081,12 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
       { bass: -3, notes: [-3, 0, 4, 7] },
       { bass: 7, notes: [2, 7, 11, 14] },
       { bass: 4, notes: [4, 7, 11, 14] },
-      { bass: 2, notes: [2, 6, 9, 13] },
+      { bass: 2, notes: [2, 6, 9, 14] },
       { bass: 0, notes: [0, 4, 7, 11] },
       { bass: 7, notes: [2, 7, 11, 14] },
     ],
     lead: "marimba",
-    bLead: "nylonGuitar",
+    bLead: "flute",
     accompInst: "harp",
     accomp: "swells",
     pad: "airy",
@@ -1104,7 +1104,7 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
     sparkle: 0.34,
   },
 
-  // 30. Moon ferry (NEW) — C# Minor 9 / E Major 9 58 bpm 6/8 midnight barcarolle, moon bell, rocking harp & breathy flute
+  // 30. Moon ferry — C# Minor 9 58 bpm 6/8 midnight barcarolle, moon bell, rocking harp & breathy flute
   ferry: {
     kind: "ferry",
     root: 61, // C#4
@@ -1114,10 +1114,10 @@ export const SCENE_SCORES: Record<string, SceneScore> = {
     chords: [
       { bass: 0, notes: [0, 3, 7, 10, 14] },
       { bass: 3, notes: [3, 7, 10, 14] },
-      { bass: -4, notes: [-4, 0, 3, 7, 11] },
+      { bass: -4, notes: [-4, 0, 3, 7, 10] },
       { bass: -2, notes: [-2, 2, 5, 10] },
       { bass: 5, notes: [0, 5, 8, 12] },
-      { bass: 3, notes: [3, 7, 11, 14] },
+      { bass: 3, notes: [3, 7, 10, 14] },
       { bass: -4, notes: [-4, 0, 3, 7] },
       { bass: -5, notes: [-5, 0, 2, 7] },
     ],
@@ -1206,7 +1206,7 @@ type StoryMotifDef = {
   holdSec: number;
 };
 
-/** Brief ducked arrival motifs for PR #11's 6 home-place stories and 3 Fig & Crumb visits. */
+/** Brief ducked arrival motifs for the six home-place stories and three Fig & Crumb visits. */
 const STORY_MOTIFS: Record<string, StoryMotifDef> = {
   "cloud-sheep": {
     inst: "nylonGuitar",
@@ -1350,7 +1350,7 @@ export class SoundtrackEngine {
     this.syncScheduler();
   }
 
-  /** Play a brief ducked musical arrival motif for PR #11 stories/visits (obeys Music switch). */
+  /** Play a brief ducked musical arrival motif for home-place stories and visits (obeys Music switch). */
   playStoryMotif(id: string, xNorm = 0.5) {
     const def = STORY_MOTIFS[id];
     if (!def) return;

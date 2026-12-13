@@ -843,7 +843,13 @@ function makeVisit(id: "fig-crumb-umbrella" | "fig-crumb-hat" | "fig-crumb-snow"
       return {
         update(dt) {
           if (!fits(st.scene)) return false;
+          const prevAge = age;
           age += dt;
+          if (prevAge < 2.5 && age >= 2.5) {
+            const { figX, crumbX } = metrics();
+            const cue = id === "fig-crumb-umbrella" ? "visit-umbrella" : id === "fig-crumb-hat" ? "visit-petal-hat" : "visit-snow-pat";
+            st.sfx(cue, (figX + crumbX) * 0.5);
+          }
           return age < VISIT_DUR;
         },
         draw(ctx, layer) {

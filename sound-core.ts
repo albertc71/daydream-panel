@@ -47,10 +47,10 @@ type StereoLane = {
   wet: GainNode;
 };
 
-type SceneBusSlot = {
-  dryGain: GainNode;
-  wetGain: GainNode;
+type SceneBusEntry = {
+  token: GainNode;
   lanes: StereoLane[];
+  expiresAt: number;
 };
 
 const LANE_PANS = [-0.52, -0.26, 0, 0.26, 0.52] as const;
@@ -133,8 +133,9 @@ export class SoundCore {
   private reverbNode: ConvolverNode | null = null;
   private reverbGain: GainNode | null = null;
   private laneBanks = new Map<AudioNode, StereoLane[]>();
-  private sceneSlots: [SceneBusSlot, SceneBusSlot] | null = null;
-  private activeSlot = 0;
+  private musicLanes: StereoLane[] | null = null;
+  private activeSceneBus: SceneBusEntry | null = null;
+  private fadingSceneBuses: SceneBusEntry[] = [];
 
   private whiteBuf: AudioBuffer | null = null;
   private pinkBuf: AudioBuffer | null = null;
@@ -252,28 +253,68 @@ export class SoundCore {
     return this.brownBuf;
   }
 
-  /** Crossfade between two pre-built 5-lane stereo scene buses with zero per-switch allocations or timers. */
+  /** Crossfade to a fresh per-scene fade wrapper ahead of the shared 5-lane music bus with zero timers. */
   crossfadeMusicBus(fadeInSec = 1.15, fadeOutSec = 1.0): GainNode | null {
     const ctx = this.ctx;
-    const slots = this.sceneSlots;
-    if (!ctx || !slots) return null;
+    const sharedLanes = this.musicLanes;
+    if (!ctx || !sharedLanes) return null;
     const now = ctx.currentTime;
+    this.retireExpiredSceneBuses(now);
 
-    const prev = slots[this.activeSlot];
-    this.activeSlot = this.activeSlot === 0 ? 1 : 0;
-    const next = slots[this.activeSlot];
+    if (this.activeSceneBus) {
+      const prev = this.activeSceneBus;
+      for (const lane of prev.lanes) {
+        rampParam(lane.dry.gain, 0, now, fadeOutSec);
+        rampParam(lane.wet.gain, 0, now, fadeOutSec);
+      }
+      prev.expiresAt = now + fadeOutSec + 0.15;
+      this.fadingSceneBuses.push(prev);
+      this.activeSceneBus = null;
+    }
 
-    rampParam(prev.dryGain.gain, 0, now, fadeOutSec);
-    rampParam(prev.wetGain.gain, 0, now, fadeOutSec);
+    const token = ctx.createGain();
+    const lanes: StereoLane[] = sharedLanes.map((shared) => {
+      const dry = ctx.createGain();
+      dry.gain.setValueAtTime(0.0001, now);
+      dry.gain.linearRampToValueAtTime(1, now + fadeInSec);
+      dry.connect(shared.dry);
 
-    next.dryGain.gain.cancelScheduledValues(now);
-    next.dryGain.gain.setValueAtTime(0.0001, now);
-    next.dryGain.gain.linearRampToValueAtTime(1, now + fadeInSec);
-    next.wetGain.gain.cancelScheduledValues(now);
-    next.wetGain.gain.setValueAtTime(0.0001, now);
-    next.wetGain.gain.linearRampToValueAtTime(1, now + fadeInSec);
+      const wet = ctx.createGain();
+      wet.gain.setValueAtTime(0.0001, now);
+      wet.gain.linearRampToValueAtTime(1, now + fadeInSec);
+      wet.connect(shared.wet);
 
-    return next.dryGain;
+      return { dry, wet };
+    });
+    const entry: SceneBusEntry = { token, lanes, expiresAt: Infinity };
+    this.activeSceneBus = entry;
+    this.laneBanks.set(token, lanes);
+    return token;
+  }
+
+  private disconnectSceneBus(entry: SceneBusEntry) {
+    this.laneBanks.delete(entry.token);
+    for (const lane of entry.lanes) {
+      try {
+        lane.dry.disconnect();
+        lane.wet.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    }
+  }
+
+  private retireExpiredSceneBuses(now: number) {
+    if (!this.fadingSceneBuses.length) return;
+    const keep: SceneBusEntry[] = [];
+    for (const entry of this.fadingSceneBuses) {
+      if (now >= entry.expiresAt) {
+        this.disconnectSceneBus(entry);
+      } else {
+        keep.push(entry);
+      }
+    }
+    this.fadingSceneBuses = keep;
   }
 
   /** Rate-limit noisy events so bursts never clip or overwhelm the ear. */
@@ -352,8 +393,14 @@ export class SoundCore {
     this.reverbHP = null;
     this.reverbNode = null;
     this.reverbGain = null;
+    if (this.activeSceneBus) {
+      this.disconnectSceneBus(this.activeSceneBus);
+      this.activeSceneBus = null;
+    }
+    for (const entry of this.fadingSceneBuses) this.disconnectSceneBus(entry);
+    this.fadingSceneBuses = [];
     this.laneBanks.clear();
-    this.sceneSlots = null;
+    this.musicLanes = null;
     this.whiteBuf = null;
     this.pinkBuf = null;
     this.brownBuf = null;
@@ -399,20 +446,6 @@ export class SoundCore {
       dryOut.connect(dryDest);
       return { dry, wet };
     });
-  }
-
-  private buildSceneSlot(ctx: AudioContext, musicDuck: GainNode, musicReverbGate: GainNode): SceneBusSlot {
-    const dryGain = ctx.createGain();
-    dryGain.gain.value = 0;
-    dryGain.connect(musicDuck);
-
-    const wetGain = ctx.createGain();
-    wetGain.gain.value = 0;
-    wetGain.connect(musicReverbGate);
-
-    const lanes = this.buildLaneBank(ctx, dryGain, wetGain);
-    this.laneBanks.set(dryGain, lanes);
-    return { dryGain, wetGain, lanes };
   }
 
   private buildGraph(ctx: AudioContext) {
@@ -475,14 +508,11 @@ export class SoundCore {
     ambientGain.connect(sfxGain);
 
     this.laneBanks.clear();
+    this.activeSceneBus = null;
+    this.fadingSceneBuses = [];
+    this.musicLanes = this.buildLaneBank(ctx, musicDuck, musicReverbGate);
     this.laneBanks.set(sfxGain, this.buildLaneBank(ctx, sfxGain, sfxReverbGate));
     this.laneBanks.set(musicMotifGain, this.buildLaneBank(ctx, musicMotifGain, musicReverbGate));
-    this.laneBanks.set(musicDuck, this.buildLaneBank(ctx, musicDuck, musicReverbGate));
-    this.sceneSlots = [
-      this.buildSceneSlot(ctx, musicDuck, musicReverbGate),
-      this.buildSceneSlot(ctx, musicDuck, musicReverbGate),
-    ];
-    this.activeSlot = 0;
 
     this.masterGain = master;
     this.musicGain = musicGain;
@@ -585,9 +615,10 @@ export class SoundCore {
     const buf = ctx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
 
-    const period = sr / baseFreq;
+    // Subtract the two-point loop damping filter's (1 - blend) sample phase delay so tuning stays accurate.
+    const period = sr / baseFreq - (1 - cfg.blend);
     const delayInt = Math.max(8, Math.floor(period));
-    const frac = period - delayInt;
+    const frac = Math.max(0, period - delayInt);
     const ring = new Float32Array(delayInt + 2);
     const rng = makeNoiseRng(cfg.seed ^ (anchorIdx * 0x9e3779b1));
 
@@ -1426,7 +1457,7 @@ export class SoundCore {
           kg.gain.linearRampToValueAtTime(v * 0.3, t0 + 0.005);
           kg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
           k.connect(kg);
-          kg.connect(target);
+          this.route(kg, target, 0, 0);
           k.start(t0);
           k.stop(t0 + 0.18);
         }
