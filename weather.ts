@@ -37,6 +37,7 @@ export class WeatherFx {
     const s = scene;
     const fogColor: RGB = (this.fogColor = s.light.dark ? mix(s.light.horizon, rgb(0x8a96b8), 0.5) : lighten(mix(s.light.horizon, rgb(0xe8eef4), 0.5), 0.2));
     this.blob = document.createElement("canvas");
+    scene.sprites.push(this.blob);
     this.blob.width = 128;
     this.blob.height = 64;
     const b = this.blob.getContext("2d") as CanvasRenderingContext2D;

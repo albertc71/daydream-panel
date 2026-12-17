@@ -268,6 +268,8 @@ export type Scene = {
   /** Top of a full-width opaque backdrop painted down to the bottom, before antialias allowance. */
   opaqueFloor: Partial<Record<"far" | "near", number>>;
   clouds: Cloud[];
+  /** Small pictures the animations and weather stamp each frame, released with the scene. */
+  sprites: HTMLCanvasElement[];
   celestial: { x: number; y: number; r: number; kind: "sun" | "moon" };
   twinkles: Twinkle[];
   /** Sparkles on water; on the far layer unless they say. */
@@ -371,6 +373,17 @@ function canvas(W: number, H: number, dpr: number, band?: Band | false): [HTMLCa
   return [c, ctx, first];
 }
 
+/** Give a picture's pixels back now rather than at the next collection. Drawing it afterwards throws. */
+export function releasePicture(picture: HTMLCanvasElement) {
+  picture.width = picture.height = 0;
+}
+
+export function releaseScene(s: Scene) {
+  for (const layer of Object.values(s.layers)) releasePicture(layer);
+  for (const cloud of s.clouds) releasePicture(cloud.img);
+  for (const sprite of s.sprites) releasePicture(sprite);
+}
+
 export type SceneSpec = { kind: Kind; hour: Hour; weather: Weather; seed: number };
 
 /** Timing, captions and handoff continue while the view has no use for painted layers. */
@@ -442,6 +455,7 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
     layerTop: { sky: 0, far: farTop, mid: midTop, near: nearTop, front: frontTop },
     opaqueFloor: {},
     clouds: [],
+    sprites: [],
     celestial,
     twinkles: [],
     glints: [],

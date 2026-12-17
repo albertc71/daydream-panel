@@ -28,6 +28,7 @@ function glowDisc(color: RGB): HTMLCanvasElement {
 /** A glow that breathes slowly, drawn each frame on its layer. */
 function pulse(s: Scene, layer: LayerName, x: number, y: number, rx: number, ry: number, color: RGB, k: number, phase: number, speed = 0.9) {
   const img = glowDisc(color);
+  s.sprites.push(img);
   s.anims.push({
     layer,
     draw(c, t) {

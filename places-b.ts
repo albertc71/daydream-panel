@@ -1753,6 +1753,7 @@ const onsen: PlaceDef = {
     });
     // Steam billows up off the water and leans with the wind.
     const puff = softBlob(s.tint(rgb(0xf8fbff), 0.4));
+    s.sprites.push(puff);
     const puffs = Array.from({ length: 10 }, () => ({ x: pcx + range(r, -0.75, 0.75) * prx, ph: r(), sp: range(r, 0.8, 1.25) }));
     const strength = L.dark ? 0.45 : 0.7;
     s.anims.push({

@@ -1620,6 +1620,7 @@ const jungle: PlaceDef = {
     const streaks = Array.from({ length: 16 }, () => ({ t: r(), speed: range(r, 0.5, 0.9), phase: r(), len: range(r, 5, 10) * u }));
     const foam = shadeOf(s, 0xffffff, 0.62);
     const mistBlob = softBlob(shadeOf(s, 0xeef6ff, 0.6));
+    s.sprites.push(mistBlob);
     const puffs = Array.from({ length: 10 }, () => ({ x: range(r, -1, 1), phase: r(), size: range(r, 16, 26) * u }));
     const fallH = py - ft;
     s.anims.push({

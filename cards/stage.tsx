@@ -20,7 +20,7 @@ export default function Stage({ store, point, keys }: PanelProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Daydream | null>(null);
 
-  const { connect, musicOn, soundOn, toggleMusic, toggleSound } = useAudio(store, engineRef);
+  const { connect, audioRead, musicOn, soundOn, toggleMusic, toggleSound } = useAudio(store, engineRef);
   const { run, attach } = useCommands(store);
   const [caption, setCaption] = useState<Caption>({ text: "", tone: "scene", motif: "sun" });
   const [spark, setSpark] = useState<Spark | null>(null);
@@ -67,7 +67,11 @@ export default function Stage({ store, point, keys }: PanelProps) {
       const value = await store.get(SCENE_KEY).catch(() => undefined);
       if (!alive || token !== revision) return;
       initial = sceneOf(value);
-      fitSoon();
+      // Switches still unread get one frame to arrive, so an early key does not play as if sound were off.
+      if (!audioRead()) return fitSoon();
+      // Otherwise paint now: a frame's wait only delays the first picture. One with no size yet is fitted by the observer.
+      cancelAnimationFrame(fitFrame);
+      fit();
     };
     const unsubscribe = store.subscribe((key) => {
       if (alive && key === SCENE_KEY && !engineRef.current) void read();

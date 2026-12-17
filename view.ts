@@ -30,7 +30,9 @@ export function useChoice<T extends string | boolean>(store: Store, key: string,
   const [value, setValue] = useState<T>();
   const current = useRef<T | undefined>(undefined);
   const revision = useRef(0);
+  const applied = useRef(0);
   const apply = (next: T) => {
+    applied.current = revision.current;
     current.current = next;
     setValue(next);
   };
@@ -56,7 +58,9 @@ export function useChoice<T extends string | boolean>(store: Store, key: string,
     apply(next);
     void store.set(key, next).catch(() => {});
   };
-  return { value, latest: () => current.current, choose };
+  // The value stays while a newer one is being read, so having one does not say it is up to date.
+  const settled = () => current.current !== undefined && applied.current === revision.current;
+  return { value, latest: () => current.current, settled, choose };
 }
 
 const booleanOf = (value: StoreValue | undefined) => typeof value === "boolean" ? value : undefined;
@@ -90,7 +94,8 @@ export function useAudio(store: Store, engine: RefObject<Daydream | null>) {
     sound.choose(next);
     engine.current?.setSound(next, next);
   };
-  return { connect, musicOn: music.value ?? true, soundOn: sound.value ?? true, toggleMusic, toggleSound };
+  const audioRead = () => music.settled() && sound.settled();
+  return { connect, audioRead, musicOn: music.value ?? true, soundOn: sound.value ?? true, toggleMusic, toggleSound };
 }
 
 type Command = (engine: Daydream) => void;
