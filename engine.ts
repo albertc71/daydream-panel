@@ -77,6 +77,9 @@ const HINTS = [
   "Drag across the sky to blow the clouds along",
 ];
 
+/** The canvas settings the drawing code changes, which one composition leaves to the next. */
+const CARRIED = ["fillStyle", "strokeStyle", "lineWidth", "lineCap", "lineJoin", "globalAlpha", "globalCompositeOperation", "filter"] as const;
+
 function makeCanvas(W: number, H: number, dpr: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(W * dpr));
@@ -121,6 +124,7 @@ export class Daydream implements Stage {
   private weather: WeatherFx;
   private life: Life;
   private fade: { img: HTMLCanvasElement; age: number } | null = null;
+  private rehearsing = false;
   private treats: Treat[] = [];
   private sprouts: Sprout[] = [];
   private builds: Build[] = [];
@@ -236,10 +240,7 @@ export class Daydream implements Stage {
   setActive(active: boolean) {
     if (active === this.active) return;
     this.active = active;
-    if (!active) {
-      this.composeUnseen();
-      this.dropFade();
-    }
+    if (!active) this.dropFade();
     if (active && this.deferred) {
       const { scene, fresh } = this.deferred;
       this.deferred = null;
@@ -415,7 +416,6 @@ export class Daydream implements Stage {
   /** For a preview: show exactly this scene, play this surprise, or let time run. */
   show(spec: SceneSpec) {
     this.deferred = null;
-    this.composeUnseen();
     this.dropFade();
     this.paintScene(spec, true, false);
     this.tellScene();
@@ -1441,7 +1441,7 @@ export class Daydream implements Stage {
       puffs.push({ x: 2 + w * (0.14 + 0.72 * t), y: baseY - pr * 0.5 - rise * h * 0.12, r: pr });
     }
     paintPuffs(ctx, puffs, baseY, s.light.cloudLit, s.light.cloudShade, 2, baseY);
-    if (s.clouds.length > 16) s.clouds.shift();
+    if (s.clouds.length > 16) releasePicture(s.clouds.shift()!.img);
     s.clouds.push({ img, x: lx - w / 2, y: ly - h / 2, w: w + 4, h: h + 4, speed: range(rand, 1.2, 2.6) * u * Math.sign(s.wind || 1), depth: 0.6 });
     this.burst(x, y, 8, { kind: "sparkle", speed: 14 * u, life: 0.8, layer: "sky", hue: 0.58 });
     this.moment("A new cloud", 3);
@@ -1768,7 +1768,6 @@ export class Daydream implements Stage {
       this.tellScene();
       return;
     }
-    this.composeUnseen();
     if (blend) {
       // A blend cut short hands its buffer to the next one.
       const img = this.fade?.img ?? document.createElement("canvas");
@@ -1779,11 +1778,6 @@ export class Daydream implements Stage {
     } else this.dropFade();
     this.paintScene(spec, fresh, true);
     this.tellScene();
-  }
-
-  /** A change no frame has shown yet composes once before it is left: a later picture can inherit its line cap. */
-  private composeUnseen() {
-    if (this.fade?.age === 0) this.draw();
   }
 
   private dropFade() {
@@ -1814,9 +1808,8 @@ export class Daydream implements Stage {
     this.replaceScene(spec);
     this.resetForScene(fresh);
     this.audio.setScene(this.scene, announce);
-    // A blend starts with the old picture covering the new one whole, and the canvas already shows that.
-    // Composing it here would only hold up input; the next frame draws the first change.
-    if (!this.fade) this.draw();
+    if (this.fade) this.rehearse();
+    else this.draw();
     if (announce) this.moment(this.scene.name, 5);
     else this.report();
   }
@@ -1941,12 +1934,32 @@ export class Daydream implements Stage {
     const s = this.scene;
     const img = s.layers[layer];
     const top = s.layerTop[layer];
-    if (!img.height || bottom <= top) return;
+    if (this.rehearsing || !img.height || bottom <= top) return;
     // Clipping the original draw keeps its exact fractional sampling grid.
     const clipped = bottom < top + img.height;
     if (clipped) saveClipAbove(ctx, s, bottom / py);
     ctx.drawImage(img, 0, top / py, s.W, layer === "sky" ? s.H : img.height / py);
     if (clipped) ctx.restore();
+  }
+
+  /**
+   * A blend starts with the old picture covering the new one whole, so painting the new one now would only hold up
+   * input. The composition still runs, because some places stroke with whatever settings the last one left: onto a
+   * one-pixel canvas, so nothing is recorded on the one on screen, and without the large pictures, which drawing
+   * would force to rasterize now.
+   */
+  private rehearse() {
+    const shown = this.ctx;
+    const [tiny, ctx] = makeCanvas(1, 1, 1);
+    const carry = (from: CanvasRenderingContext2D, to: CanvasRenderingContext2D) => Object.assign(to, Object.fromEntries(CARRIED.map((key) => [key, from[key]])));
+    carry(shown, ctx);
+    this.ctx = ctx;
+    this.rehearsing = true;
+    this.draw();
+    this.rehearsing = false;
+    this.ctx = shown;
+    carry(ctx, shown);
+    releasePicture(tiny);
   }
 
   private draw() {
@@ -1978,7 +1991,7 @@ export class Daydream implements Stage {
       if (c.y + c.h < -1 || c.y > s.H + 1 || c.y > bottom || (c.x + c.w) * sky.k + sky.left < -1 || c.x * sky.k + sky.left > s.W + 1) continue;
       const raining = this.rains.length && this.rains.some((r) => r.cloud === c && r.left > 0);
       if (raining) ctx.filter = "brightness(0.72) saturate(0.7)";
-      ctx.drawImage(c.img, c.x, c.y, c.w, c.h);
+      if (!this.rehearsing) ctx.drawImage(c.img, c.x, c.y, c.w, c.h);
       if (raining) ctx.filter = "none";
     }
     if (clipClouds) ctx.restore();
@@ -2025,7 +2038,7 @@ export class Daydream implements Stage {
     if (this.fade) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = Math.max(0, 1 - this.fade.age / 1.4);
-      ctx.drawImage(this.fade.img, 0, 0);
+      if (!this.rehearsing) ctx.drawImage(this.fade.img, 0, 0);
       ctx.globalAlpha = 1;
       ctx.setTransform(dx, 0, 0, dy, 0, 0);
     }

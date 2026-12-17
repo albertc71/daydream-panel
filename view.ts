@@ -90,7 +90,8 @@ export function useAudio(store: Store, engine: RefObject<Daydream | null>) {
     sound.choose(next);
     engine.current?.setSound(next, next);
   };
-  return { connect, musicOn: music.value ?? true, soundOn: sound.value ?? true, toggleMusic, toggleSound };
+  const audioRead = () => music.latest() !== undefined && sound.latest() !== undefined;
+  return { connect, audioRead, musicOn: music.value ?? true, soundOn: sound.value ?? true, toggleMusic, toggleSound };
 }
 
 type Command = (engine: Daydream) => void;
