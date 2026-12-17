@@ -371,6 +371,16 @@ function canvas(W: number, H: number, dpr: number, band?: Band | false): [HTMLCa
   return [c, ctx, first];
 }
 
+/** Give a picture's pixels back now rather than at the next collection. Drawing it afterwards throws. */
+export function releasePicture(picture: HTMLCanvasElement) {
+  picture.width = picture.height = 0;
+}
+
+export function releaseScene(s: Scene) {
+  for (const layer of Object.values(s.layers)) releasePicture(layer);
+  for (const cloud of s.clouds) releasePicture(cloud.img);
+}
+
 export type SceneSpec = { kind: Kind; hour: Hour; weather: Weather; seed: number };
 
 /** Timing, captions and handoff continue while the view has no use for painted layers. */

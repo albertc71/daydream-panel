@@ -67,7 +67,9 @@ export default function Stage({ store, point, keys }: PanelProps) {
       const value = await store.get(SCENE_KEY).catch(() => undefined);
       if (!alive || token !== revision) return;
       initial = sceneOf(value);
-      fitSoon();
+      // Paint now: a frame's wait only delays the first picture. One with no size yet is fitted by the observer.
+      cancelAnimationFrame(fitFrame);
+      fit();
     };
     const unsubscribe = store.subscribe((key) => {
       if (alive && key === SCENE_KEY && !engineRef.current) void read();

@@ -14,7 +14,7 @@ import { chance, int, pick, range, rand } from "./rng";
 import { type BurstOptions, type Layer, type Run, type Stage, type Surprise } from "./stage";
 import { SURPRISES, surpriseById } from "./surprise-list";
 import { WeatherFx } from "./weather";
-import { type Cloud, type DiscoveryTarget, HOURS, type LayerName, type Scene, type SceneSpec, type Spot, WEATHERS, describeScene, makeScene, randomSpec, randomWeather, weathersFor } from "./world";
+import { type Cloud, type DiscoveryTarget, HOURS, type LayerName, type Scene, type SceneSpec, type Spot, WEATHERS, describeScene, makeScene, releasePicture, releaseScene, randomSpec, randomWeather, weathersFor } from "./world";
 
 export type CaptionMotif = "rain" | "snow" | "flower" | "sun" | "moon" | "cloud" | "star";
 export type Caption = { text: string; tone: "scene" | "hint" | "surprise" | "moment"; motif: CaptionMotif };
@@ -211,7 +211,10 @@ export class Daydream implements Stage {
     this.setActive(false);
     clearInterval(this.clock);
     if (this.holdTimer) clearTimeout(this.holdTimer);
-    this.fade = this.surprise = this.press = null;
+    this.surprise = this.press = null;
+    // The output stays: an effect that runs again would otherwise blank a picture still on screen.
+    this.dropFade();
+    releaseScene(this.scene);
     this.audio.destroy();
   }
 
@@ -233,7 +236,7 @@ export class Daydream implements Stage {
   setActive(active: boolean) {
     if (active === this.active) return;
     this.active = active;
-    if (!active) this.fade = null;
+    if (!active) this.dropFade();
     if (active && this.deferred) {
       const { scene, fresh } = this.deferred;
       this.deferred = null;
@@ -408,7 +411,8 @@ export class Daydream implements Stage {
 
   /** For a preview: show exactly this scene, play this surprise, or let time run. */
   show(spec: SceneSpec) {
-    this.deferred = this.fade = null;
+    this.deferred = null;
+    this.dropFade();
     this.paintScene(spec, true, false);
     this.tellScene();
   }
@@ -753,7 +757,7 @@ export class Daydream implements Stage {
     this.life.update(dt, t, this.gustNow);
     if (this.fade) {
       this.fade.age += dt;
-      if (this.fade.age > 1.4) this.fade = null;
+      if (this.fade.age > 1.4) this.dropFade();
     }
     if (this.press && !this.press.held && !this.press.dragging) this.checkHold();
 
@@ -1700,6 +1704,7 @@ export class Daydream implements Stage {
     this.W = W;
     this.aspect = aspect;
     this.H = Math.round(W * aspect);
+    this.dropFade();
     this.sizeCanvas();
     this.replaceScene(this.current);
     if (this.deferred) {
@@ -1730,7 +1735,6 @@ export class Daydream implements Stage {
       b.x *= fx;
       b.y = band(b.y);
     }
-    this.fade = null;
     // Resizing clears the bitmap even when this view is paused beside the stage.
     this.draw();
     this.report();
@@ -1738,6 +1742,8 @@ export class Daydream implements Stage {
 
   private replaceScene(spec: SceneSpec) {
     // Running surprises capture the scene object. Keep that identity, not its obsolete surfaces.
+    // Those go first, so the old and new paintings are never both held.
+    releaseScene(this.scene);
     Object.assign(this.scene, makeScene(spec, this.W, this.aspect, this.dpr));
     for (const w of this.walkers) w.look = lookOf(w.raw, this.scene.tint);
     this.drifter = new Drifter(this.scene);
@@ -1752,7 +1758,6 @@ export class Daydream implements Stage {
   }
 
   private switchTo(spec: SceneSpec, blend: boolean, fresh: boolean) {
-    this.fade = null;
     if (!this.active) {
       this.deferred = { scene: describeScene(spec), fresh: fresh || !!this.deferred?.fresh };
       this.moment(this.current.name, 5);
@@ -1760,14 +1765,20 @@ export class Daydream implements Stage {
       return;
     }
     if (blend) {
-      const img = document.createElement("canvas");
+      // A blend cut short hands its buffer to the next one.
+      const img = this.fade?.img ?? document.createElement("canvas");
       img.width = this.canvas.width;
       img.height = this.canvas.height;
       (img.getContext("2d") as CanvasRenderingContext2D).drawImage(this.canvas, 0, 0);
       this.fade = { img, age: 0 };
-    }
+    } else this.dropFade();
     this.paintScene(spec, fresh, true);
     this.tellScene();
+  }
+
+  private dropFade() {
+    if (this.fade) releasePicture(this.fade.img);
+    this.fade = null;
   }
 
   private resetForScene(fresh: boolean) {
@@ -1793,7 +1804,9 @@ export class Daydream implements Stage {
     this.replaceScene(spec);
     this.resetForScene(fresh);
     this.audio.setScene(this.scene, announce);
-    this.draw();
+    // A blend starts with the old picture covering the new one whole, and the canvas already shows that.
+    // Composing it here would only hold up input; the next frame draws the first change.
+    if (!this.fade) this.draw();
     if (announce) this.moment(this.scene.name, 5);
     else this.report();
   }
