@@ -828,9 +828,7 @@ const square: PlaceDef = {
     const left = chance(r, 0.5);
     const side = (f: number) => (left ? W * f : W * (1 - f));
     // Far: hills and the roofs of the rest of the town, with a dome among them.
-    const hills = ridge(r, W, horizon - 4 * u, 12 * u, false);
-    fillRidge(far, hills, H, css(shadeOf(s, 0x7c9cb0, 0.12)));
-    s.opaqueFloor.far = Math.max(...hills);
+    fillRidge(far, ridge(r, W, horizon - 4 * u, 12 * u, false), H, css(shadeOf(s, 0x7c9cb0, 0.12)));
     const farRoof = shadeOf(s, 0x8a8aa8, 0.22);
     const domeX = W * range(r, 0.15, 0.85);
     far.fillStyle = css(farRoof);
