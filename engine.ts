@@ -236,7 +236,10 @@ export class Daydream implements Stage {
   setActive(active: boolean) {
     if (active === this.active) return;
     this.active = active;
-    if (!active) this.dropFade();
+    if (!active) {
+      this.composeUnseen();
+      this.dropFade();
+    }
     if (active && this.deferred) {
       const { scene, fresh } = this.deferred;
       this.deferred = null;
@@ -412,6 +415,7 @@ export class Daydream implements Stage {
   /** For a preview: show exactly this scene, play this surprise, or let time run. */
   show(spec: SceneSpec) {
     this.deferred = null;
+    this.composeUnseen();
     this.dropFade();
     this.paintScene(spec, true, false);
     this.tellScene();
@@ -1764,6 +1768,7 @@ export class Daydream implements Stage {
       this.tellScene();
       return;
     }
+    this.composeUnseen();
     if (blend) {
       // A blend cut short hands its buffer to the next one.
       const img = this.fade?.img ?? document.createElement("canvas");
@@ -1774,6 +1779,11 @@ export class Daydream implements Stage {
     } else this.dropFade();
     this.paintScene(spec, fresh, true);
     this.tellScene();
+  }
+
+  /** A change no frame has shown yet composes once before it is left: a later picture can inherit its line cap. */
+  private composeUnseen() {
+    if (this.fade?.age === 0) this.draw();
   }
 
   private dropFade() {
