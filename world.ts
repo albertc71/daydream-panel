@@ -265,6 +265,8 @@ export type Scene = {
   layers: Record<LayerName, HTMLCanvasElement>;
   /** First stored row in full-frame device pixels. The sky always keeps the full grid. */
   layerTop: Record<LayerName, number>;
+  /** Top of a full-width opaque backdrop painted down to the bottom, before antialias allowance. */
+  opaqueFloor: Partial<Record<"far" | "near", number>>;
   clouds: Cloud[];
   celestial: { x: number; y: number; r: number; kind: "sun" | "moon" };
   twinkles: Twinkle[];
@@ -438,6 +440,7 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
     bandBottom: Math.round(y(0.95)),
     layers: { sky, far, mid, near, front },
     layerTop: { sky: 0, far: farTop, mid: midTop, near: nearTop, front: frontTop },
+    opaqueFloor: {},
     clouds: [],
     celestial,
     twinkles: [],

@@ -799,6 +799,7 @@ const lake: PlaceDef = {
     const srcFar = snapshot(far, s, ys);
     far.fillStyle = vgrad(far, ys, groundTop, mix(L.horizon, shadeOf(s, 0x4a7a8a, 0.4), 0.45), mix(L.top, shadeOf(s, 0x1a3a4a, 0.8), 0.5));
     far.fillRect(-6, ys, W + 12, H - ys);
+    s.opaqueFloor.far = ys;
     mirror(far, srcFar, s, ys, 0.72, 0.35 * u, r() * TAU);
     far.fillStyle = vgrad(far, ys, groundTop, shadeOf(s, 0x3a6070, 0.4), shadeOf(s, 0x1a3444, 0.8));
     far.globalAlpha = 0.22;
@@ -948,6 +949,8 @@ const lake: PlaceDef = {
     near.lineTo(-2, H);
     near.closePath();
     near.fill();
+    // The four-unit steps can end left of the last column on odd widths.
+    if (W % 4 !== 3) s.opaqueFloor.near = groundTop + u;
     // Cool blue snow shadows across Alpine lake's near shore.
     const snowCool = near.createLinearGradient(0, groundTop - 1 * u, 0, H);
     snowCool.addColorStop(0, css([118, 152, 214], 0));

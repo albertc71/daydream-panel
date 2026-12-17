@@ -9,7 +9,7 @@ import { type Treat, type Walker, drawWalker, headOf, hitBox, makeWalker, say, s
 import { type BubbleKind, COLD_TREATS, TREATS, type TreatKind, drawSparkle, drawTreat, lookOf } from "./figure-kit";
 import { nextIdea } from "./idea-pick";
 import { Life } from "./life";
-import { type Puff, paintPuffs } from "./paint-kit";
+import { type Puff, paintPuffs, saveClipAbove } from "./paint-kit";
 import { chance, int, pick, range, rand } from "./rng";
 import { type BurstOptions, type Layer, type Run, type Stage, type Surprise } from "./stage";
 import { SURPRISES, surpriseById } from "./surprise-list";
@@ -1848,13 +1848,13 @@ export class Daydream implements Stage {
     this.canvas.height = Math.round(this.H * this.dpr);
   }
 
-  private drawLayer(ctx: CanvasRenderingContext2D, layer: LayerName, t: number) {
+  private drawLayer(ctx: CanvasRenderingContext2D, layer: LayerName, t: number, bottom = Infinity) {
     const s = this.scene;
     this.enter(ctx, layer);
     const img = s.layers[layer];
     const top = s.layerTop[layer];
     const [px, py] = this.pixels();
-    if (img.height) ctx.drawImage(img, 0, top / py, s.W, img.height / py);
+    this.drawScenery(ctx, layer, py, bottom);
     for (const wg of this.wiggles) {
       if (!img.height || (wg.spot.layer ?? "near") !== layer) continue;
       const sp = wg.spot;
@@ -1914,27 +1914,51 @@ export class Daydream implements Stage {
     this.life.draw(ctx, layer, t);
   }
 
+  private drawScenery(ctx: CanvasRenderingContext2D, layer: LayerName, py: number, bottom: number) {
+    const s = this.scene;
+    const img = s.layers[layer];
+    const top = s.layerTop[layer];
+    if (!img.height || bottom <= top) return;
+    // Clipping the original draw keeps its exact fractional sampling grid.
+    const clipped = bottom < top + img.height;
+    if (clipped) saveClipAbove(ctx, s, bottom / py);
+    ctx.drawImage(img, 0, top / py, s.W, layer === "sky" ? s.H : img.height / py);
+    if (clipped) ctx.restore();
+  }
+
   private draw() {
     const ctx = this.ctx;
     const s = this.scene;
     const t = this.time;
     const [dx, dy] = this.pixels();
+    // Easing may never reach zero. A quarter device pixel of residual sky shift is still inside the far layer's parallax bleed.
+    const skyShift = Math.abs(this.cam * 5 * s.u * dx);
+    const steady = this.canvas.width >= 1200 && skyShift < 0.25 && this.aim === 0 && this.shakeAmount === 0;
+    const row = (y: number | undefined) => steady && y !== undefined
+      ? Math.max(0, Math.ceil(y * dy) + 3) : Infinity;
+    // The spare device rows keep the clip away from the backdrop's antialiased edge.
+    const skyBottom = row(s.opaqueFloor.far);
+    const groundBottom = row(s.opaqueFloor.near);
     ctx.setTransform(dx, 0, 0, dy, 0, 0);
     ctx.clearRect(0, 0, s.W, s.H);
 
     // The sky and what moves in it.
     const sky = this.enter(ctx, "sky");
-    ctx.drawImage(s.layers.sky, 0, 0, s.W, s.H);
+    this.drawScenery(ctx, "sky", dy, skyBottom);
     drawTwinkles(ctx, s, t);
     this.weather.drawSky(ctx, t);
+    const bottom = skyBottom / dy;
+    const clipClouds = bottom < s.H;
+    if (clipClouds) saveClipAbove(ctx, s, bottom);
     for (const c of s.clouds) {
       // Test the shifted sky, not the unscaled scene: parallax and shake can bring a cloud back into view.
-      if (c.y + c.h < -1 || c.y > s.H + 1 || (c.x + c.w) * sky.k + sky.left < -1 || c.x * sky.k + sky.left > s.W + 1) continue;
+      if (c.y + c.h < -1 || c.y > s.H + 1 || c.y > bottom || (c.x + c.w) * sky.k + sky.left < -1 || c.x * sky.k + sky.left > s.W + 1) continue;
       const raining = this.rains.length && this.rains.some((r) => r.cloud === c && r.left > 0);
       if (raining) ctx.filter = "brightness(0.72) saturate(0.7)";
       ctx.drawImage(c.img, c.x, c.y, c.w, c.h);
       if (raining) ctx.filter = "none";
     }
+    if (clipClouds) ctx.restore();
     this.life.draw(ctx, "sky", t);
     for (const a of s.anims) if (a.layer === "sky") a.draw(ctx, t, s);
     this.screen(ctx);
@@ -1943,13 +1967,13 @@ export class Daydream implements Stage {
     this.drawBursts(ctx, "sky");
 
     // The distance.
-    this.drawLayer(ctx, "far", t);
-    this.weather.drawBanks(ctx, "far");
+    this.drawLayer(ctx, "far", t, groundBottom);
+    this.weather.drawBanks(ctx, "far", groundBottom / dy);
     this.surprise?.run.draw(ctx, "far", t);
     this.screen(ctx);
     this.drawBursts(ctx, "far");
-    this.drawLayer(ctx, "mid", t);
-    this.weather.drawBanks(ctx, "mid");
+    this.drawLayer(ctx, "mid", t, groundBottom);
+    this.weather.drawBanks(ctx, "mid", groundBottom / dy);
 
     // The walking ground and everyone on it.
     this.drawLayer(ctx, "near", t);
