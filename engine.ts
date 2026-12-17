@@ -1931,8 +1931,9 @@ export class Daydream implements Stage {
     const s = this.scene;
     const t = this.time;
     const [dx, dy] = this.pixels();
-    // Small canvases and a moving camera use the original full draw.
-    const steady = this.canvas.width >= 1200 && this.cam === 0 && this.aim === 0 && this.shakeAmount === 0;
+    // Easing may never reach zero. A quarter device pixel of residual sky shift is still inside the far layer's parallax bleed.
+    const skyShift = Math.abs(this.cam * 5 * s.u * dx);
+    const steady = this.canvas.width >= 1200 && skyShift < 0.25 && this.aim === 0 && this.shakeAmount === 0;
     const row = (y: number | undefined) => steady && y !== undefined
       ? Math.max(0, Math.ceil(y * dy) + 3) : Infinity;
     // The spare device rows keep the clip away from the backdrop's antialiased edge.
