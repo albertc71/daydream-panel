@@ -2,6 +2,7 @@
 // fog banks between the depth layers, the aurora, heat haze and wind.
 
 import { type RGB, TAU, css, lighten, mix, rgb } from "./color";
+import { saveClipAbove } from "./paint-kit";
 import { chance, range, rand } from "./rng";
 import type { Scene } from "./world";
 
@@ -245,25 +246,34 @@ export class WeatherFx {
   }
 
   /** Fog banks that sit between the far, middle and near layers. */
-  drawBanks(ctx: CanvasRenderingContext2D, depth: "far" | "mid" | "front") {
+  drawBanks(ctx: CanvasRenderingContext2D, depth: "far" | "mid" | "front", bottom = Infinity) {
     const s = this.scene;
     const fog = s.wx.fog;
     if (!fog) return;
     if (depth !== "front") {
-      // A soft wash first, so the distance fades into the fog rather than only behind the banks.
+      // Keep the wash gradient in scene coordinates even when later scenery hides its lower rows.
       const far = depth === "far";
       const top = far ? 0 : s.horizon - 14 * s.u;
-      const g = ctx.createLinearGradient(0, top, 0, s.groundTop + 4 * s.u);
-      g.addColorStop(0, css(this.fogColor, (far ? 0.22 : 0) * fog));
-      g.addColorStop(far ? 0.75 : 0.5, css(this.fogColor, (far ? 0.5 : 0.28) * fog));
-      g.addColorStop(1, css(this.fogColor, (far ? 0.3 : 0.12) * fog));
-      ctx.fillStyle = g;
-      ctx.fillRect(-12 * s.u, top, s.W + 24 * s.u, s.groundTop + 4 * s.u - top);
+      const end = s.groundTop + 4 * s.u;
+      if (bottom > top) {
+        const g = ctx.createLinearGradient(0, top, 0, end);
+        g.addColorStop(0, css(this.fogColor, (far ? 0.22 : 0) * fog));
+        g.addColorStop(far ? 0.75 : 0.5, css(this.fogColor, (far ? 0.5 : 0.28) * fog));
+        g.addColorStop(1, css(this.fogColor, (far ? 0.3 : 0.12) * fog));
+        ctx.fillStyle = g;
+        ctx.fillRect(-12 * s.u, top, s.W + 24 * s.u, Math.min(end, bottom) - top);
+      }
     }
     for (const b of this.banks) {
       if (b.depth !== depth) continue;
+      const x = b.x - b.w / 2;
+      const y = b.y - b.h / 2;
+      if (y >= bottom) continue;
       ctx.globalAlpha = Math.min(0.9, b.alpha * fog * 1.4);
-      ctx.drawImage(this.blob, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+      const clipped = y + b.h > bottom;
+      if (clipped) saveClipAbove(ctx, s, bottom);
+      ctx.drawImage(this.blob, x, y, b.w, b.h);
+      if (clipped) ctx.restore();
     }
     ctx.globalAlpha = 1;
   }

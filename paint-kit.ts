@@ -13,6 +13,13 @@ export type Paint = { sky: Ctx; far: Ctx; mid: Ctx; near: Ctx; front: Ctx };
 
 export type Puff = { x: number; y: number; r: number };
 
+export function saveClipAbove(ctx: Ctx, s: Scene, bottom: number) {
+  const path = new Path2D();
+  path.rect(-s.W, -s.H, 3 * s.W, s.H + bottom);
+  ctx.save();
+  ctx.clip(path);
+}
+
 /** Which depth layer each painting context belongs to, so lamps and spots painted on it move with it. */
 export const LAYER_OF = new WeakMap<Ctx, LayerName>();
 export const layerOf = (ctx: Ctx): LayerName => LAYER_OF.get(ctx) ?? "near";
