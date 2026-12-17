@@ -667,9 +667,10 @@ const rainbow: Surprise = {
   start(st) {
     const s = st.scene;
     const drops: { x: number; y: number; vy: number }[] = [];
-    const cx = s.W * range(rand, 0.3, 0.7);
-    const cy = s.horizon + 26 * s.u;
-    const radius = s.W * 0.46;
+    const across = range(rand, 0.3, 0.7);
+    // The engine reshapes this scene in place while the surprise runs. Measured from its start size, the arc
+    // would sit in a corner after the scene grows, and past about 9.6 times wider its inner band's radius goes negative.
+    const arc = () => ({ cx: s.W * across, cy: s.horizon + 26 * s.u, radius: s.W * 0.46 });
     let age = 0;
     let looked = false;
     const colors = [0xff5a5a, 0xffa84a, 0xffe25a, 0x6ad86a, 0x5ab8ff, 0x6a6ae8, 0xb86ae8].map(rgb);
@@ -688,6 +689,7 @@ const rainbow: Surprise = {
         for (let i = drops.length - 1; i >= 0; i--) if (drops[i].y > s.H) drops.splice(i, 1);
         if (!looked && age > 5) {
           looked = true;
+          const { cx } = arc();
           st.lookAt(cx, "heart");
           st.sfx("rainbow-harp", cx);
         }
@@ -706,6 +708,7 @@ const rainbow: Surprise = {
         }
         if (layer === "sky" && age > 3) {
           const a = age < 6.5 ? (age - 3) / 3.5 : age > 14 ? Math.max(0, (17 - age) / 3) : 1;
+          const { cx, cy, radius } = arc();
           ctx.save();
           ctx.globalAlpha = 0.42 * a;
           ctx.lineWidth = 2.3 * s.u;
@@ -720,6 +723,7 @@ const rainbow: Surprise = {
       },
       tap(tx, ty) {
         if (age <= 3 || ty > s.horizon) return false;
+        const { cx, cy, radius } = arc();
         const d = Math.hypot(tx - cx, ty - cy);
         if (Math.abs(d - (radius - 7 * s.u)) > 14 * s.u) return false;
         st.sfx("rainbow-harp", tx);
