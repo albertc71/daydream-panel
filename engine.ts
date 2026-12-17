@@ -125,6 +125,8 @@ export class Daydream implements Stage {
   private life: Life;
   private fade: { img: HTMLCanvasElement; age: number } | null = null;
   private rehearsing = false;
+  /** Whether the picture on screen leaves no pixel see-through: a shake can push the sky past one side. */
+  private opaque = false;
   private treats: Treat[] = [];
   private sprouts: Sprout[] = [];
   private builds: Build[] = [];
@@ -1808,7 +1810,8 @@ export class Daydream implements Stage {
     this.replaceScene(spec);
     this.resetForScene(fresh);
     this.audio.setScene(this.scene, announce);
-    if (this.fade) this.rehearse();
+    // Only an opaque old picture hides the new one; through any other, the new one shows from the first frame.
+    if (this.fade && this.opaque) this.rehearse();
     else this.draw();
     if (announce) this.moment(this.scene.name, 5);
     else this.report();
@@ -1943,7 +1946,7 @@ export class Daydream implements Stage {
   }
 
   /**
-   * A blend starts with the old picture covering the new one whole, so painting the new one now would only hold up
+   * A blend starts with an opaque old picture covering the new one whole, so painting the new one now would only hold up
    * input. The composition still runs, because some places stroke with whatever settings the last one left: onto a
    * one-pixel canvas, so nothing is recorded on the one on screen, and without the large pictures, which drawing
    * would force to rasterize now.
@@ -1955,11 +1958,15 @@ export class Daydream implements Stage {
     carry(shown, ctx);
     this.ctx = ctx;
     this.rehearsing = true;
-    this.draw();
-    this.rehearsing = false;
-    this.ctx = shown;
-    carry(ctx, shown);
-    releasePicture(tiny);
+    // A painter that throws must not leave every later frame going to the small canvas.
+    try {
+      this.draw();
+      carry(ctx, shown);
+    } finally {
+      this.ctx = shown;
+      this.rehearsing = false;
+      releasePicture(tiny);
+    }
   }
 
   private draw() {
@@ -1980,6 +1987,8 @@ export class Daydream implements Stage {
 
     // The sky and what moves in it.
     const sky = this.enter(ctx, "sky");
+    // Opaque while the sky reaches both sides. The slack is for rounding at a full pan.
+    if (!this.rehearsing) this.opaque = sky.left < 1e-6 && sky.left + sky.k * s.W > s.W - 1e-6;
     this.drawScenery(ctx, "sky", dy, skyBottom);
     drawTwinkles(ctx, s, t);
     this.weather.drawSky(ctx, t);
