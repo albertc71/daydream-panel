@@ -149,7 +149,7 @@ export class SoundCore {
   private active = false;
   private musicOn = false;
   private soundOn = false;
-  /** Runs from a mute or collapse until the fade ends, then suspends; a late resume is suspended again while it is set. */
+  /** Runs from a mute or collapse until the fade ends, then suspends. A resume finishing while it runs is left alone, so the fade completes; once it clears, a late resume is suspended again. */
   private sleepTimer: ReturnType<typeof setTimeout> | null = null;
   /** Runs while a collapsed view's suspended context waits to be closed. */
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
