@@ -53,6 +53,8 @@ type SceneBusEntry = {
   expiresAt: number;
 };
 
+/** How long a collapsed rail's suspended audio context is kept before it is closed to give its memory back. */
+const RELEASE_AFTER_MS = 20_000;
 const LANE_PANS = [-0.52, -0.26, 0, 0.26, 0.52] as const;
 const LANE_DELAYS = [0.006, 0.0025, 0, 0.0025, 0.006] as const;
 
@@ -544,9 +546,14 @@ export class SoundCore {
     if (!this.wanted && (this.releasable || ctx.state === "running")) {
       this.sleepTimer = setTimeout(() => {
         this.sleepTimer = null;
-        if (!this.releasable) return this.suspend(ctx);
-        this.close();
-        this.released();
+        this.suspend(ctx);
+        if (!this.releasable) return;
+        // Suspended first, so a rail shown again soon takes up its notes mid-air as before; only a long absence closes the context.
+        this.sleepTimer = setTimeout(() => {
+          this.sleepTimer = null;
+          this.close();
+          this.released();
+        }, RELEASE_AFTER_MS);
       }, ctx.state === "running" ? seconds * 1000 + 40 : 0);
     }
     const musicLive = this.active && this.musicOn;

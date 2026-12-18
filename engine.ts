@@ -1939,6 +1939,8 @@ export class Daydream implements Stage {
     ctx.setTransform(this.canvas.width / this.W, 0, 0, this.canvas.height / this.H, 0, 0);
     for (const name of ["sky", "far", "mid", "near", "front"] as const) {
       const img = scene.layers[name];
+      // Some places have no front or near layer; drawing an empty canvas throws.
+      if (!img.height) continue;
       ctx.drawImage(img, 0, scene.layerTop[name] / rows, scene.W, name === "sky" ? scene.H : img.height / rows);
     }
     releaseScene(scene);
