@@ -53,6 +53,8 @@ type SceneBusEntry = {
   expiresAt: number;
 };
 
+/** How long a collapsed rail's suspended audio context is kept before it is closed to give its memory back. */
+const RELEASE_AFTER_MS = 20_000;
 const LANE_PANS = [-0.52, -0.26, 0, 0.26, 0.52] as const;
 const LANE_DELAYS = [0.006, 0.0025, 0, 0.0025, 0.006] as const;
 
@@ -147,12 +149,17 @@ export class SoundCore {
   private active = false;
   private musicOn = false;
   private soundOn = false;
+  /** Runs from a mute or collapse until the fade ends, then suspends. A resume finishing while it runs is left alone, so the fade completes; once it clears, a late resume is suspended again. */
   private sleepTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Runs while a collapsed view's suspended context waits to be closed. */
+  private releaseTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
+  /** A collapsed view with no music closes its suspended context after a long wait, giving its memory back. */
+  private releasable = false;
   private reverbWet = 0.28;
   private recentHits = new Map<string, number>();
 
-  constructor(private stateChanged: () => void) {}
+  constructor(private stateChanged: () => void, private released: () => void) {}
 
   private get wanted() {
     return this.active && (this.musicOn || this.soundOn) && !this.destroyed;
@@ -332,8 +339,9 @@ export class SoundCore {
     return true;
   }
 
-  setActive(active: boolean) {
+  setActive(active: boolean, releasable = false) {
     this.active = active;
+    this.releasable = releasable;
     this.syncGains(active ? 0.35 : 0.25);
   }
 
@@ -375,10 +383,18 @@ export class SoundCore {
 
   destroy() {
     this.destroyed = true;
-    if (this.sleepTimer) {
-      clearTimeout(this.sleepTimer);
-      this.sleepTimer = null;
-    }
+    this.close();
+  }
+
+  private clearTimers() {
+    if (this.sleepTimer) clearTimeout(this.sleepTimer);
+    if (this.releaseTimer) clearTimeout(this.releaseTimer);
+    this.sleepTimer = this.releaseTimer = null;
+  }
+
+  /** Closes the context and drops everything built on it; `ensure` builds it all again. */
+  private close() {
+    this.clearTimers();
     if (this.ctx) this.ctx.onstatechange = null;
     const ctx = this.ctx;
     this.ctx = null;
@@ -531,13 +547,19 @@ export class SoundCore {
     const ctx = this.ctx;
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (this.sleepTimer) clearTimeout(this.sleepTimer);
-    this.sleepTimer = null;
-    if (!this.wanted && ctx.state === "running") {
+    this.clearTimers();
+    if (!this.wanted && (this.releasable || ctx.state === "running")) {
       this.sleepTimer = setTimeout(() => {
         this.sleepTimer = null;
         this.suspend(ctx);
-      }, seconds * 1000 + 40);
+        // Music stays paused in memory, so it picks up mid-note; with no music there is nothing to lose, and a long absence closes the context.
+        if (!this.releasable || this.musicOn) return;
+        this.releaseTimer = setTimeout(() => {
+          this.releaseTimer = null;
+          this.close();
+          this.released();
+        }, RELEASE_AFTER_MS);
+      }, ctx.state === "running" ? seconds * 1000 + 40 : 0);
     }
     const musicLive = this.active && this.musicOn;
     const sfxLive = this.active && this.soundOn;
@@ -552,18 +574,21 @@ export class SoundCore {
     const rate = ctx.sampleRate;
     const len = Math.max(1, Math.floor(rate * seconds));
     const buf = ctx.createBuffer(2, len, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buf.getChannelData(ch);
-      // Decorrelated left/right seeds give natural stereo hall width.
-      const rng = makeNoiseRng(ch === 0 ? 0x5a17d9 : 0x9c4e2b);
-      let lp = 0;
-      for (let i = 0; i < len; i++) {
-        const t = i / len;
-        const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.02));
-        const raw = rng();
-        lp = lp * 0.6 + raw * 0.4;
-        data[i] = lp * env * 0.44;
-      }
+    const left = buf.getChannelData(0);
+    const right = buf.getChannelData(1);
+    // Decorrelated left/right seeds give natural stereo hall width.
+    const leftRng = makeNoiseRng(0x5a17d9);
+    const rightRng = makeNoiseRng(0x9c4e2b);
+    let leftLp = 0;
+    let rightLp = 0;
+    // One pass, so the costly envelope is worked out once for both channels.
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.02));
+      leftLp = leftLp * 0.6 + leftRng() * 0.4;
+      rightLp = rightLp * 0.6 + rightRng() * 0.4;
+      left[i] = leftLp * env * 0.44;
+      right[i] = rightLp * env * 0.44;
     }
     return buf;
   }

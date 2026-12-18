@@ -271,6 +271,10 @@ class AmbientBed {
     this.rainGain = null;
     this.windGain = null;
     this.waterGain = null;
+    this.rainFilter = null;
+    this.windFilter = null;
+    this.waterFilter = null;
+    this.waterLfoGain = null;
   }
 }
 
