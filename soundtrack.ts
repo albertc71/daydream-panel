@@ -1316,6 +1316,8 @@ export class SoundtrackEngine {
   private phraseRest = false;
   private prevPadMidis: number[] = [];
   private rngState = 0x1a2b3c4d;
+  /** A score was playing when its context closed, so the next bus carries it on. */
+  private held = false;
 
   constructor(private core: SoundCore) {}
 
@@ -1327,7 +1329,7 @@ export class SoundtrackEngine {
   /** Set or crossfade to a new scene's soundtrack. */
   setScene(scene: SceneSpec) {
     const nextScore = getScoreForPlace(scene.kind);
-    const placeChanged = nextScore.kind !== this.score.kind || !this.sceneBus;
+    const placeChanged = nextScore.kind !== this.score.kind || (!this.sceneBus && !this.held);
     this.score = nextScore;
     this.hour = scene.hour;
     this.weather = scene.weather;
@@ -1342,6 +1344,7 @@ export class SoundtrackEngine {
       this.motifIndex = 0;
       this.phraseRest = false;
       this.prevPadMidis = [];
+      this.held = false;
       this.crossfadeSceneBus();
       if (this.core.context) {
         this.nextStepTime = this.core.context.currentTime + 0.08;
@@ -1373,6 +1376,7 @@ export class SoundtrackEngine {
     const shouldRun = this.core.isActive && this.core.isMusicOn && this.core.isRunning;
     if (shouldRun && !this.timer) {
       if (!this.sceneBus) this.crossfadeSceneBus();
+      this.held = false;
       const ctx = this.core.context!;
       this.nextStepTime = ctx.currentTime + 0.08;
       this.timer = setInterval(() => this.schedule(), 75);
@@ -1381,6 +1385,13 @@ export class SoundtrackEngine {
       clearInterval(this.timer);
       this.timer = null;
     }
+  }
+
+  /** The audio context is gone. The place, bar and random state stay, so the score goes on rather than restarting. */
+  release() {
+    this.held ||= !!this.sceneBus;
+    this.sceneBus = null;
+    this.syncScheduler();
   }
 
   destroy() {

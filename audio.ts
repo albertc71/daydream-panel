@@ -21,7 +21,11 @@ export class DaydreamAudio {
   private lastGustNorm = 0;
 
   constructor() {
-    this.core = new SoundCore(() => this.soundtrack.syncScheduler());
+    this.core = new SoundCore(() => this.soundtrack.syncScheduler(), () => {
+      this.soundtrack.release();
+      this.fx.ambient.destroy();
+      this.lastGustNorm = 0;
+    });
     this.soundtrack = new SoundtrackEngine(this.core);
     this.fx = new SoundFxEngine(this.core);
   }
@@ -46,8 +50,8 @@ export class DaydreamAudio {
     this.soundtrack.syncScheduler();
   }
 
-  setActive(active: boolean) {
-    this.core.setActive(active);
+  setActive(active: boolean, collapsed = false) {
+    this.core.setActive(active, collapsed);
     if (active) this.core.ensure();
     this.sync();
   }

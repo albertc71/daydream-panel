@@ -65,7 +65,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
     let onScreen = false;
     let initial: SceneSpec | undefined;
     const active = () => ownsScene.current && !collapsedRef.current && onScreen && document.visibilityState !== "hidden";
-    const visibility = () => engineRef.current?.setActive(active());
+    const visibility = () => engineRef.current?.setActive(active(), collapsedRef.current);
     const publish = (spec: SceneSpec) => {
       if (ownsScene.current) void store.set(SCENE_KEY, spec).catch(() => {});
     };
@@ -87,7 +87,7 @@ export default function Panel({ rail, asks, store, point, keys, cards }: PanelPr
         cursor: setCursor,
         summary: (line) => summarizeRef.current?.(line ? [{ line, tone: "info" }] : null),
         scene: publish,
-      }, width, aspect, initial);
+      }, width, aspect, initial, collapsedRef.current);
       engineRef.current = engine;
       connect(engine);
       visibility();

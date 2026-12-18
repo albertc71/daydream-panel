@@ -149,10 +149,12 @@ export class SoundCore {
   private soundOn = false;
   private sleepTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
+  /** A collapsed view gives its whole context back after the fade rather than only suspending it. */
+  private releasable = false;
   private reverbWet = 0.28;
   private recentHits = new Map<string, number>();
 
-  constructor(private stateChanged: () => void) {}
+  constructor(private stateChanged: () => void, private released: () => void) {}
 
   private get wanted() {
     return this.active && (this.musicOn || this.soundOn) && !this.destroyed;
@@ -332,8 +334,9 @@ export class SoundCore {
     return true;
   }
 
-  setActive(active: boolean) {
+  setActive(active: boolean, releasable = false) {
     this.active = active;
+    this.releasable = releasable;
     this.syncGains(active ? 0.35 : 0.25);
   }
 
@@ -375,6 +378,11 @@ export class SoundCore {
 
   destroy() {
     this.destroyed = true;
+    this.close();
+  }
+
+  /** Closes the context and drops everything built on it; `ensure` builds it all again. */
+  private close() {
     if (this.sleepTimer) {
       clearTimeout(this.sleepTimer);
       this.sleepTimer = null;
@@ -533,11 +541,13 @@ export class SoundCore {
     const now = ctx.currentTime;
     if (this.sleepTimer) clearTimeout(this.sleepTimer);
     this.sleepTimer = null;
-    if (!this.wanted && ctx.state === "running") {
+    if (!this.wanted && (this.releasable || ctx.state === "running")) {
       this.sleepTimer = setTimeout(() => {
         this.sleepTimer = null;
-        this.suspend(ctx);
-      }, seconds * 1000 + 40);
+        if (!this.releasable) return this.suspend(ctx);
+        this.close();
+        this.released();
+      }, ctx.state === "running" ? seconds * 1000 + 40 : 0);
     }
     const musicLive = this.active && this.musicOn;
     const sfxLive = this.active && this.soundOn;
@@ -552,18 +562,21 @@ export class SoundCore {
     const rate = ctx.sampleRate;
     const len = Math.max(1, Math.floor(rate * seconds));
     const buf = ctx.createBuffer(2, len, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buf.getChannelData(ch);
-      // Decorrelated left/right seeds give natural stereo hall width.
-      const rng = makeNoiseRng(ch === 0 ? 0x5a17d9 : 0x9c4e2b);
-      let lp = 0;
-      for (let i = 0; i < len; i++) {
-        const t = i / len;
-        const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.02));
-        const raw = rng();
-        lp = lp * 0.6 + raw * 0.4;
-        data[i] = lp * env * 0.44;
-      }
+    const left = buf.getChannelData(0);
+    const right = buf.getChannelData(1);
+    // Decorrelated left/right seeds give natural stereo hall width.
+    const leftRng = makeNoiseRng(0x5a17d9);
+    const rightRng = makeNoiseRng(0x9c4e2b);
+    let leftLp = 0;
+    let rightLp = 0;
+    // One pass, so the costly envelope is worked out once for both channels.
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.02));
+      leftLp = leftLp * 0.6 + leftRng() * 0.4;
+      rightLp = rightLp * 0.6 + rightRng() * 0.4;
+      left[i] = leftLp * env * 0.44;
+      right[i] = rightLp * env * 0.44;
     }
     return buf;
   }

@@ -14,7 +14,7 @@ import { chance, int, pick, range, rand } from "./rng";
 import { type BurstOptions, type Layer, type Run, type Stage, type Surprise } from "./stage";
 import { SURPRISES, surpriseById } from "./surprise-list";
 import { WeatherFx } from "./weather";
-import { type Cloud, type DiscoveryTarget, HOURS, type LayerName, type Scene, type SceneSpec, type Spot, WEATHERS, describeScene, makeScene, releasePicture, releaseScene, randomSpec, randomWeather, weathersFor } from "./world";
+import { type Cloud, type DiscoveryTarget, HOURS, type LayerName, type Scene, type SceneSpec, type Spot, WEATHERS, cloudPicture, describeScene, makeScene, releasePicture, releaseScene, randomSpec, randomWeather, weathersFor } from "./world";
 
 export type CaptionMotif = "rain" | "snow" | "flower" | "sun" | "moon" | "cloud" | "star";
 export type Caption = { text: string; tone: "scene" | "hint" | "surprise" | "moment"; motif: CaptionMotif };
@@ -141,6 +141,9 @@ export class Daydream implements Stage {
   private recent: string[] = [];
   private active = false;
   private deferred: { scene: ReturnType<typeof describeScene>; fresh: boolean } | null = null;
+  /** The rail is collapsed: the scene is its data only, with no layer, cloud or full-size output picture. */
+  private stowed: boolean;
+  private carried: Partial<Record<(typeof CARRIED)[number], unknown>> = {};
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private raf = 0;
   private last = 0;
@@ -171,14 +174,16 @@ export class Daydream implements Stage {
   private reducedMotion = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null : null;
   private audio = new DaydreamAudio();
 
-  constructor(private canvas: HTMLCanvasElement, private hooks: Hooks, width: number, aspect = 0.62, initial?: SceneSpec) {
+  constructor(private canvas: HTMLCanvasElement, private hooks: Hooks, width: number, aspect = 0.62, initial?: SceneSpec, collapsed = false) {
     this.ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.W = Math.max(120, Math.round(width));
     this.aspect = aspect;
     this.H = Math.round(this.W * aspect);
-    this.sizeCanvas();
-    this.scene = makeScene(initial ?? randomSpec(), this.W, this.aspect, this.dpr);
+    this.stowed = collapsed;
+    if (collapsed) this.shrinkCanvas();
+    else this.sizeCanvas();
+    this.scene = makeScene(initial ?? randomSpec(), this.W, this.aspect, this.dpr, !collapsed);
     this.drifter = new Drifter(this.scene);
     this.weather = new WeatherFx(this.scene);
     this.life = this.newLife();
@@ -214,7 +219,8 @@ export class Daydream implements Stage {
   }
 
   destroy() {
-    this.setActive(false);
+    // Passing the collapsed state on keeps a stowed scene from being painted just to be thrown away.
+    this.setActive(false, this.stowed);
     clearInterval(this.clock);
     if (this.holdTimer) clearTimeout(this.holdTimer);
     this.surprise = this.press = null;
@@ -239,16 +245,24 @@ export class Daydream implements Stage {
 
   // --- what the panel asks ------------------------------------------------------------
 
-  setActive(active: boolean) {
-    if (active === this.active) return;
+  /** `active` runs the scene. `collapsed` says nothing of it can be seen, so its pictures and audio can go. */
+  setActive(active: boolean, collapsed = false) {
+    active &&= !collapsed;
+    if (active === this.active && collapsed === this.stowed) return;
+    const changed = active !== this.active;
+    const revealed = this.stowed && !collapsed;
     this.active = active;
     if (!active) this.dropFade();
-    if (active && this.deferred) {
+    if (collapsed && !this.stowed) this.stow();
+    if (revealed) this.unstow();
+    // A revealed rail shows the logical scene at once, even paused, so a change made while collapsed is painted once.
+    if (this.deferred && (active || revealed)) {
       const { scene, fresh } = this.deferred;
       this.deferred = null;
       this.paintScene(scene, fresh, false);
-    }
-    this.audio.setActive(active);
+    } else if (revealed) this.repaint();
+    this.audio.setActive(active, collapsed);
+    if (!changed) return;
     if (active) {
       this.playPending();
       this.last = performance.now();
@@ -1432,7 +1446,6 @@ export class Daydream implements Stage {
     const [lx, ly] = this.toLayer("sky", x, y);
     const w = range(rand, 30, 46) * u;
     const h = w * 0.42;
-    const [img, ctx] = makeCanvas(w + 4, h + 4, this.dpr);
     const baseY = h * 0.86 + 2;
     const puffs: Puff[] = [];
     const n = 4;
@@ -1442,9 +1455,10 @@ export class Daydream implements Stage {
       const pr = h * (0.24 + 0.26 * rise);
       puffs.push({ x: 2 + w * (0.14 + 0.72 * t), y: baseY - pr * 0.5 - rise * h * 0.12, r: pr });
     }
-    paintPuffs(ctx, puffs, baseY, s.light.cloudLit, s.light.cloudShade, 2, baseY);
+    const { cloudLit, cloudShade } = s.light;
+    const picture = cloudPicture(w + 4, h + 4, this.dpr, (ctx) => paintPuffs(ctx, puffs, baseY, cloudLit, cloudShade, 2, baseY));
     if (s.clouds.length > 16) releasePicture(s.clouds.shift()!.img);
-    s.clouds.push({ img, x: lx - w / 2, y: ly - h / 2, w: w + 4, h: h + 4, speed: range(rand, 1.2, 2.6) * u * Math.sign(s.wind || 1), depth: 0.6 });
+    s.clouds.push({ ...picture, x: lx - w / 2, y: ly - h / 2, w: w + 4, h: h + 4, speed: range(rand, 1.2, 2.6) * u * Math.sign(s.wind || 1), depth: 0.6 });
     this.burst(x, y, 8, { kind: "sparkle", speed: 14 * u, life: 0.8, layer: "sky", hue: 0.58 });
     this.moment("A new cloud", 3);
   }
@@ -1711,7 +1725,11 @@ export class Daydream implements Stage {
     this.aspect = aspect;
     this.H = Math.round(W * aspect);
     this.dropFade();
-    this.sizeCanvas();
+    if (this.stowed) {
+      this.shrinkCanvas();
+      // A resize drops the canvas's settings, so none are owed back on reveal.
+      this.carried = {};
+    } else this.sizeCanvas();
     this.replaceScene(this.current);
     if (this.deferred) {
       this.resetForScene(this.deferred.fresh);
@@ -1750,7 +1768,7 @@ export class Daydream implements Stage {
     // Running surprises capture the scene object. Keep that identity, not its obsolete surfaces.
     // Those go first, so the old and new paintings are never both held.
     releaseScene(this.scene);
-    Object.assign(this.scene, makeScene(spec, this.W, this.aspect, this.dpr));
+    Object.assign(this.scene, makeScene(spec, this.W, this.aspect, this.dpr, !this.stowed));
     for (const w of this.walkers) w.look = lookOf(w.raw, this.scene.tint);
     this.drifter = new Drifter(this.scene);
     this.weather = new WeatherFx(this.scene);
@@ -1867,6 +1885,46 @@ export class Daydream implements Stage {
     this.canvas.height = Math.round(this.H * this.dpr);
   }
 
+  /** Half the CSS size, in the scene's shape: enough for a soft last picture, and a sixteenth of a 2x output. */
+  private shrinkCanvas() {
+    this.canvas.width = Math.ceil(this.W / 2);
+    this.canvas.height = Math.ceil(this.H / 2);
+  }
+
+  // --- collapsed -------------------------------------------------------------------------------
+
+  private stow() {
+    this.stowed = true;
+    // The rail can show again a frame before this view hears of it: keep a small copy rather than an empty canvas.
+    const [small, ctx] = makeCanvas(Math.ceil(this.W / 2), Math.ceil(this.H / 2), 1);
+    ctx.drawImage(this.canvas, 0, 0, small.width, small.height);
+    this.carried = Object.fromEntries(CARRIED.map((key) => [key, this.ctx[key]]));
+    this.shrinkCanvas();
+    this.ctx.drawImage(small, 0, 0);
+    releasePicture(small);
+    for (const layer of Object.values(this.scene.layers)) releasePicture(layer);
+    for (const cloud of this.scene.clouds) releasePicture(cloud.img);
+  }
+
+  /** A resized canvas forgets its settings, and some painters stroke with whatever the last frame left. */
+  private unstow() {
+    this.stowed = false;
+    this.sizeCanvas();
+    Object.assign(this.ctx, this.carried);
+  }
+
+  /** Paint the same scene again, keeping everything in it that has happened since it was first painted. */
+  private repaint() {
+    const s = this.scene;
+    const fresh = makeScene(s, s.W, s.aspect, this.dpr);
+    // Animations already hold this record, so fill it rather than replace it.
+    Object.assign(s.layers, fresh.layers);
+    for (const cloud of fresh.clouds) releasePicture(cloud.img);
+    for (const sprite of fresh.sprites) releasePicture(sprite);
+    for (const cloud of s.clouds) cloud.paint();
+    this.draw();
+  }
+
   private drawLayer(ctx: CanvasRenderingContext2D, layer: LayerName, t: number, bottom = Infinity) {
     const s = this.scene;
     this.enter(ctx, layer);
@@ -1970,6 +2028,7 @@ export class Daydream implements Stage {
   }
 
   private draw() {
+    if (this.stowed) return;
     const ctx = this.ctx;
     const s = this.scene;
     const t = this.time;

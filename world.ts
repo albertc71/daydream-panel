@@ -174,7 +174,7 @@ export type Drift =
   | "bubbles"
   | "none";
 
-export type Cloud = { img: HTMLCanvasElement; x: number; y: number; w: number; h: number; speed: number; depth: number };
+export type Cloud = { img: HTMLCanvasElement; x: number; y: number; w: number; h: number; speed: number; depth: number; paint: () => void };
 export type Twinkle = { x: number; y: number; r: number; phase: number };
 /** The depth layers a scene is painted on, back to front; parallax moves each a different amount. */
 export type LayerName = "sky" | "far" | "mid" | "near" | "front";
@@ -359,7 +359,7 @@ function paintBands(kind: Kind, H: number, u: number, horizon: number, ground: n
   }
 }
 
-function canvas(W: number, H: number, dpr: number, band?: Band | false): [HTMLCanvasElement, CanvasRenderingContext2D, number] {
+function canvas(W: number, H: number, dpr: number, band?: Band | false, painted = true): [HTMLCanvasElement, CanvasRenderingContext2D, number] {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(W * dpr));
   const height = Math.max(1, Math.round(H * dpr));
@@ -367,10 +367,25 @@ function canvas(W: number, H: number, dpr: number, band?: Band | false): [HTMLCa
   // Round outwards with room for antialiasing. Translating by whole rows keeps fractional scales and the last row intact.
   const first = band ? Math.max(0, Math.floor(band[0] * dy) - 2) : 0;
   const end = band ? Math.min(height, Math.ceil(band[1] * dy) + 2) : height;
-  c.height = band === false ? 0 : Math.max(1, end - first);
+  c.height = band === false || !painted ? 0 : Math.max(1, end - first);
   const ctx = c.getContext("2d") as CanvasRenderingContext2D;
   ctx.setTransform(c.width / W, 0, 0, dy, 0, -first);
   return [c, ctx, first];
+}
+
+/** A cloud's own picture, which can be painted again after a collapsed rail has given its pixels back. */
+export function cloudPicture(w: number, h: number, dpr: number, draw: (ctx: CanvasRenderingContext2D) => void, painted = true): Pick<Cloud, "img" | "paint"> {
+  const img = document.createElement("canvas");
+  const paint = () => {
+    img.width = Math.max(1, Math.round(w * dpr));
+    img.height = Math.max(1, Math.round(h * dpr));
+    const ctx = img.getContext("2d") as CanvasRenderingContext2D;
+    ctx.setTransform(img.width / w, 0, 0, img.height / h, 0, 0);
+    draw(ctx);
+  };
+  if (painted) paint();
+  else releasePicture(img);
+  return { img, paint };
 }
 
 /** Give a picture's pixels back now rather than at the next collection. Drawing it afterwards throws. */
@@ -396,7 +411,11 @@ export function describeScene(spec: SceneSpec) {
   return { kind, hour, seed, weather, name, climate: def.climate, celestial: { kind: LIGHT[hour].celestial } };
 }
 
-export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: number): Scene {
+/**
+ * Builds a scene and paints it. Unpainted, everything about it is the same but its layers and clouds hold no
+ * pixels, which is all a collapsed rail needs; the painters still run, since they also lay out what moves.
+ */
+export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: number, painted = true): Scene {
   const { kind, hour, seed, weather, name } = describeScene(spec);
   const def = placeOf(kind);
   const wx = WEATHER[weather];
@@ -424,12 +443,12 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
   const groundTop = Math.round(y(0.78));
   const tint = (c: RGB, k = 1) => mix(c, light.ambient, light.amount * k);
   const celestial = placeCelestial(r, light, W, H, horizon, u);
-  const [sky, skyCtx] = canvas(W, H, dpr);
+  const [sky, skyCtx] = canvas(W, H, dpr, undefined, painted);
   const bands = paintBands(def.kind, H, u, horizon, groundTop);
-  const [far, farCtx, farTop] = canvas(W, H, dpr, bands.far);
-  const [mid, midCtx, midTop] = canvas(W, H, dpr, bands.mid);
-  const [near, nearCtx, nearTop] = canvas(W, H, dpr, bands.near);
-  const [front, frontCtx, frontTop] = canvas(W, H, dpr, bands.front);
+  const [far, farCtx, farTop] = canvas(W, H, dpr, bands.far, painted);
+  const [mid, midCtx, midTop] = canvas(W, H, dpr, bands.mid, painted);
+  const [near, nearCtx, nearTop] = canvas(W, H, dpr, bands.near, painted);
+  const [front, frontCtx, frontTop] = canvas(W, H, dpr, bands.front, painted);
   const scene: Scene = {
     kind,
     hour,
@@ -485,7 +504,7 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
   def.paint({ sky: skyCtx, far: farCtx, mid: midCtx, near: nearCtx, front: frontCtx }, scene, placeR);
   if (wx.precip === "snow") scene.drift = "snow";
   if (light.dark && scene.drift === "seeds") scene.drift = "fireflies";
-  scene.clouds = makeClouds(scene, r, dpr);
+  scene.clouds = makeClouds(scene, r, dpr, painted);
   return scene;
 }
 
@@ -629,7 +648,7 @@ function paintSky(ctx: CanvasRenderingContext2D, s: Scene, r: Rng) {
   ctx.globalAlpha = 1;
 }
 
-function makeClouds(s: Scene, r: Rng, dpr: number): Cloud[] {
+function makeClouds(s: Scene, r: Rng, dpr: number, painted: boolean): Cloud[] {
   const { W, light: L, u, wx } = s;
   const clouds: Cloud[] = [];
   const count = int(r, wx.clouds[0], wx.clouds[1]) + (s.climate === "sky" ? 2 : 0);
@@ -638,7 +657,6 @@ function makeClouds(s: Scene, r: Rng, dpr: number): Cloud[] {
   for (let i = 0; i < count; i++) {
     const w = range(r, 34, 96) * u * (wx.gloom > 0.3 ? 1.3 : 1);
     const h = w * range(r, 0.36, 0.5);
-    const [img, ctx] = canvas(w + 4, h + 4, dpr);
     const baseY = h * 0.86 + 2;
     const n = Math.max(3, Math.round(w / (12 * u)));
     const puffs: Puff[] = [];
@@ -648,24 +666,25 @@ function makeClouds(s: Scene, r: Rng, dpr: number): Cloud[] {
       const pr = h * (0.22 + 0.26 * rise) * range(r, 0.85, 1.15);
       puffs.push({ x: 2 + w * (0.12 + 0.76 * t) + range(r, -2, 2), y: baseY - pr * 0.5 - rise * h * 0.14, r: pr });
     }
-    paintPuffs(ctx, puffs, baseY, L.cloudLit, L.cloudShade, 2, baseY);
+    const picture = cloudPicture(w + 4, h + 4, dpr, (ctx) => paintPuffs(ctx, puffs, baseY, L.cloudLit, L.cloudShade, 2, baseY), painted);
     const speed = (range(r, 1.2, 3.6) + Math.abs(wx.wind) * 0.4) * u * Math.sign(s.wind || 1);
-    clouds.push({ img, x: range(r, -w * 0.3, W), y: range(r, top, bottom), w: w + 4, h: h + 4, speed, depth: 0 });
+    clouds.push({ ...picture, x: range(r, -w * 0.3, W), y: range(r, top, bottom), w: w + 4, h: h + 4, speed, depth: 0 });
   }
   if ((L.band > 0 || s.hour === "violet") && wx.veil < 0.3) {
     for (let i = 0; i < 3; i++) {
       const w = range(r, 70, 140) * u;
       const h = 4 * u;
-      const [img, ctx] = canvas(w, h + 2, dpr);
-      const g = ctx.createLinearGradient(0, 0, w, 0);
-      g.addColorStop(0, css(L.cloudLit, 0));
-      g.addColorStop(0.5, css(L.cloudLit, 0.7));
-      g.addColorStop(1, css(L.cloudLit, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(w / 2, h / 2 + 1, w / 2, h / 2, 0, 0, TAU);
-      ctx.fill();
-      clouds.push({ img, x: range(r, -w / 2, W), y: range(r, s.horizon * 0.45, s.horizon * 0.85), w, h: h + 2, speed: range(r, 0.8, 1.6) * u * Math.sign(s.wind || 1), depth: 0 });
+      const picture = cloudPicture(w, h + 2, dpr, (ctx) => {
+        const g = ctx.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, css(L.cloudLit, 0));
+        g.addColorStop(0.5, css(L.cloudLit, 0.7));
+        g.addColorStop(1, css(L.cloudLit, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h / 2 + 1, w / 2, h / 2, 0, 0, TAU);
+        ctx.fill();
+      }, painted);
+      clouds.push({ ...picture, x: range(r, -w / 2, W), y: range(r, s.horizon * 0.45, s.horizon * 0.85), w, h: h + 2, speed: range(r, 0.8, 1.6) * u * Math.sign(s.wind || 1), depth: 0 });
     }
   }
   const sorted = clouds.sort((a, b) => a.w - b.w);
