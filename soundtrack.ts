@@ -1380,7 +1380,7 @@ export class SoundtrackEngine {
   syncScheduler() {
     const shouldRun = this.core.isActive && this.core.isMusicOn && this.core.isRunning;
     if (shouldRun && !this.timer) {
-      // A score picked up again after its context closed was already at full level, so it does not fade in from silence.
+      // A score picked up again was playing before its context closed, so it comes back quickly rather than fading in over a second.
       if (!this.sceneBus) this.crossfadeSceneBus(this.held ? 0.05 : 1.15);
       this.held = false;
       const ctx = this.core.context!;
@@ -1499,7 +1499,7 @@ export class SoundtrackEngine {
     const { bar, sceneBus: bus, score: s } = this;
     if (!bar || !bus) return;
     const pad = (s.stepsPerBar * 0.96 - this.stepInCycle) * stepSec;
-    // Short swell: the chord was already sounding at full level when the old context closed.
+    // Short swell: this chord had begun before the old context closed, so it does not rise slowly again.
     if (pad > 0.3) this.core.playPad(bar.pad, t, pad, bar.padVel, bus, s.pad, warmth, 0.12);
     const bass = (s.stepsPerBar * 0.9 - this.stepInCycle) * stepSec;
     if (s.bass !== "pizzicato" && bass > 0.3) this.core.playBass(bar.bass, t, bass, 0.62, bus, s.bass);

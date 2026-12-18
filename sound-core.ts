@@ -149,9 +149,12 @@ export class SoundCore {
   private active = false;
   private musicOn = false;
   private soundOn = false;
+  /** Runs from a mute or collapse until the fade ends, then suspends; a late resume is suspended again while it is set. */
   private sleepTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Runs while a collapsed view's suspended context waits to be closed. */
+  private releaseTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
-  /** A collapsed view gives its whole context back after the fade rather than only suspending it. */
+  /** A collapsed view closes its suspended context after a long wait, giving its memory back. */
   private releasable = false;
   private reverbWet = 0.28;
   private recentHits = new Map<string, number>();
@@ -383,12 +386,15 @@ export class SoundCore {
     this.close();
   }
 
+  private clearTimers() {
+    if (this.sleepTimer) clearTimeout(this.sleepTimer);
+    if (this.releaseTimer) clearTimeout(this.releaseTimer);
+    this.sleepTimer = this.releaseTimer = null;
+  }
+
   /** Closes the context and drops everything built on it; `ensure` builds it all again. */
   private close() {
-    if (this.sleepTimer) {
-      clearTimeout(this.sleepTimer);
-      this.sleepTimer = null;
-    }
+    this.clearTimers();
     if (this.ctx) this.ctx.onstatechange = null;
     const ctx = this.ctx;
     this.ctx = null;
@@ -541,16 +547,15 @@ export class SoundCore {
     const ctx = this.ctx;
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (this.sleepTimer) clearTimeout(this.sleepTimer);
-    this.sleepTimer = null;
+    this.clearTimers();
     if (!this.wanted && (this.releasable || ctx.state === "running")) {
       this.sleepTimer = setTimeout(() => {
         this.sleepTimer = null;
         this.suspend(ctx);
         if (!this.releasable) return;
         // Suspended first, so a rail shown again soon takes up its notes mid-air as before; only a long absence closes the context.
-        this.sleepTimer = setTimeout(() => {
-          this.sleepTimer = null;
+        this.releaseTimer = setTimeout(() => {
+          this.releaseTimer = null;
           this.close();
           this.released();
         }, RELEASE_AFTER_MS);
