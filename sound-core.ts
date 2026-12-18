@@ -154,7 +154,7 @@ export class SoundCore {
   /** Runs while a collapsed view's suspended context waits to be closed. */
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
-  /** A collapsed view closes its suspended context after a long wait, giving its memory back. */
+  /** A collapsed view with no music closes its suspended context after a long wait, giving its memory back. */
   private releasable = false;
   private reverbWet = 0.28;
   private recentHits = new Map<string, number>();
@@ -552,8 +552,8 @@ export class SoundCore {
       this.sleepTimer = setTimeout(() => {
         this.sleepTimer = null;
         this.suspend(ctx);
-        if (!this.releasable) return;
-        // Suspended first, so a rail shown again soon takes up its notes mid-air as before; only a long absence closes the context.
+        // Music stays paused in memory, so it picks up mid-note; with no music there is nothing to lose, and a long absence closes the context.
+        if (!this.releasable || this.musicOn) return;
         this.releaseTimer = setTimeout(() => {
           this.releaseTimer = null;
           this.close();
@@ -1347,7 +1347,7 @@ export class SoundCore {
     o2.stop(end + 0.04);
   }
 
-  playPad(freqs: number[], time: number, dur: number, vel: number, target: AudioNode, style: PadStyle, warmth = 1, swell = 1.3) {
+  playPad(freqs: number[], time: number, dur: number, vel: number, target: AudioNode, style: PadStyle, warmth = 1) {
     const ctx = this.ctx;
     if (!ctx || style === "none" || !freqs.length || vel <= 0.001) return;
     const t0 = Math.max(ctx.currentTime, time);
@@ -1359,7 +1359,7 @@ export class SoundCore {
     lp.Q.value = style === "airy" ? 1.0 : 0.6;
     lp.connect(out);
 
-    const att = Math.min(dur * 0.42, swell);
+    const att = Math.min(dur * 0.42, 1.3);
     const rel = Math.min(dur * 0.45, 1.6);
     const end = t0 + dur + rel;
     const peak = (vel * 0.15) / Math.sqrt(freqs.length);
