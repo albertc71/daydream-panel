@@ -1335,7 +1335,7 @@ export class SoundCore {
     o2.stop(end + 0.04);
   }
 
-  playPad(freqs: number[], time: number, dur: number, vel: number, target: AudioNode, style: PadStyle, warmth = 1) {
+  playPad(freqs: number[], time: number, dur: number, vel: number, target: AudioNode, style: PadStyle, warmth = 1, swell = 1.3) {
     const ctx = this.ctx;
     if (!ctx || style === "none" || !freqs.length || vel <= 0.001) return;
     const t0 = Math.max(ctx.currentTime, time);
@@ -1347,7 +1347,7 @@ export class SoundCore {
     lp.Q.value = style === "airy" ? 1.0 : 0.6;
     lp.connect(out);
 
-    const att = Math.min(dur * 0.42, 1.3);
+    const att = Math.min(dur * 0.42, swell);
     const rel = Math.min(dur * 0.45, 1.6);
     const end = t0 + dur + rel;
     const peak = (vel * 0.15) / Math.sqrt(freqs.length);

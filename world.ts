@@ -263,7 +263,7 @@ export type Scene = {
   bandTop: number;
   bandBottom: number;
   layers: Record<LayerName, HTMLCanvasElement>;
-  /** First stored row in full-frame device pixels. The sky always keeps the full grid. */
+  /** First stored row in full-frame device pixels, the same painted or not. A painted sky keeps the full grid. */
   layerTop: Record<LayerName, number>;
   /** Top of a full-width opaque backdrop painted down to the bottom, before antialias allowance. */
   opaqueFloor: Partial<Record<"far" | "near", number>>;
@@ -414,8 +414,9 @@ export function describeScene(spec: SceneSpec) {
 /**
  * Builds a scene and paints it. Unpainted, everything about it is the same but its layers and clouds hold no
  * pixels, which is all a collapsed rail needs; the painters still run, since they also lay out what moves.
+ * Without `clouds` the scene has none, for a caller that only wants its layers.
  */
-export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: number, painted = true): Scene {
+export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: number, painted = true, clouds = true): Scene {
   const { kind, hour, seed, weather, name } = describeScene(spec);
   const def = placeOf(kind);
   const wx = WEATHER[weather];
@@ -504,7 +505,7 @@ export function makeScene(spec: SceneSpec, W: number, aspect: number, dpr: numbe
   def.paint({ sky: skyCtx, far: farCtx, mid: midCtx, near: nearCtx, front: frontCtx }, scene, placeR);
   if (wx.precip === "snow") scene.drift = "snow";
   if (light.dark && scene.drift === "seeds") scene.drift = "fireflies";
-  scene.clouds = makeClouds(scene, r, dpr, painted);
+  if (clouds) scene.clouds = makeClouds(scene, r, dpr, painted);
   return scene;
 }
 

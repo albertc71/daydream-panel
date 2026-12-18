@@ -1318,6 +1318,9 @@ export class SoundtrackEngine {
   private rngState = 0x1a2b3c4d;
   /** A score was playing when its context closed, so the next bus carries it on. */
   private held = false;
+  /** The pad and bass of the bar in play, to sound again for what is left of it if a closed context is rebuilt. */
+  private bar: { pad: number[]; padVel: number; bass: number } | null = null;
+  private resound = false;
 
   constructor(private core: SoundCore) {}
 
@@ -1345,6 +1348,8 @@ export class SoundtrackEngine {
       this.phraseRest = false;
       this.prevPadMidis = [];
       this.held = false;
+      this.bar = null;
+      this.resound = false;
       this.crossfadeSceneBus();
       if (this.core.context) {
         this.nextStepTime = this.core.context.currentTime + 0.08;
@@ -1375,7 +1380,8 @@ export class SoundtrackEngine {
   syncScheduler() {
     const shouldRun = this.core.isActive && this.core.isMusicOn && this.core.isRunning;
     if (shouldRun && !this.timer) {
-      if (!this.sceneBus) this.crossfadeSceneBus();
+      // A score picked up again after its context closed was already at full level, so it does not fade in from silence.
+      if (!this.sceneBus) this.crossfadeSceneBus(this.held ? 0.05 : 1.15);
       this.held = false;
       const ctx = this.core.context!;
       this.nextStepTime = ctx.currentTime + 0.08;
@@ -1390,6 +1396,8 @@ export class SoundtrackEngine {
   /** The audio context is gone. The place, bar and random state stay, so the score goes on rather than restarting. */
   release() {
     this.held ||= !!this.sceneBus;
+    // A suspended context keeps its sounding pad and bass; a closed one does not, and the next downbeat may be seconds away.
+    this.resound = this.core.isMusicOn && !!this.bar && this.stepInCycle > 0;
     this.sceneBus = null;
     this.syncScheduler();
   }
@@ -1403,8 +1411,8 @@ export class SoundtrackEngine {
     this.prevPadMidis = [];
   }
 
-  private crossfadeSceneBus() {
-    this.sceneBus = this.core.crossfadeMusicBus(1.15, 1.0);
+  private crossfadeSceneBus(fadeIn = 1.15) {
+    this.sceneBus = this.core.crossfadeMusicBus(fadeIn, 1.0);
   }
 
   private voiceLeadPad(baseRoot: number, notes: readonly number[]): number[] {
@@ -1453,6 +1461,11 @@ export class SoundtrackEngine {
     const stepSec = 60 / bpm / 2; // Eighth-note grid
     const warmth = clamp(hp.warmth * wp.warmthMul, 0.55, 1.15);
 
+    if (this.resound) {
+      this.resound = false;
+      this.sustain(now + 0.02, stepSec, warmth);
+    }
+
     while (this.nextStepTime < now + lookahead) {
       this.scheduleStep(this.nextStepTime, stepSec, warmth, hp, wp);
       this.nextStepTime += stepSec;
@@ -1479,6 +1492,17 @@ export class SoundtrackEngine {
         }
       }
     }
+  }
+
+  /** Sound the held pad and, if it is not a pluck, the bass for the rest of the bar they began. */
+  private sustain(t: number, stepSec: number, warmth: number) {
+    const { bar, sceneBus: bus, score: s } = this;
+    if (!bar || !bus) return;
+    const pad = (s.stepsPerBar * 0.96 - this.stepInCycle) * stepSec;
+    // Short swell: the chord was already sounding at full level when the old context closed.
+    if (pad > 0.3) this.core.playPad(bar.pad, t, pad, bar.padVel, bus, s.pad, warmth, 0.12);
+    const bass = (s.stepsPerBar * 0.9 - this.stepInCycle) * stepSec;
+    if (s.bass !== "pizzicato" && bass > 0.3) this.core.playBass(bar.bass, t, bass, 0.62, bus, s.bass);
   }
 
   private scheduleStep(
@@ -1509,6 +1533,7 @@ export class SoundtrackEngine {
 
       const bassMidi = foldMidi(baseRoot - 24 + chord.bass, 36, 55);
       this.core.playBass(mtof(bassMidi), t, barDur * (s.bass === "pizzicato" ? 0.35 : 0.9), 0.62, bus, s.bass);
+      this.bar = { pad: padFreqs, padVel, bass: mtof(bassMidi) };
     } else if (s.bass === "pizzicato" && ((stepsPerBar === 8 && step === 4) || (stepsPerBar === 6 && step === 3))) {
       const fifth = chord.notes.length > 2 ? chord.notes[2] : 7;
       const bassMidi = foldMidi(baseRoot - 24 + fifth, 38, 57);

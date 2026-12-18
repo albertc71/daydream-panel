@@ -77,6 +77,8 @@ const HINTS = [
   "Drag across the sky to blow the clouds along",
 ];
 
+/** How many times smaller than its CSS size a collapsed rail's canvas is. */
+const THUMB = 3;
 /** The canvas settings the drawing code changes, which one composition leaves to the next. */
 const CARRIED = ["fillStyle", "strokeStyle", "lineWidth", "lineCap", "lineJoin", "globalAlpha", "globalCompositeOperation", "filter"] as const;
 
@@ -165,6 +167,7 @@ export class Daydream implements Stage {
   private aimHold = 0;
   private shakeAmount = 0;
   private shadeNow: { alpha: number; color: RGB } = { alpha: 0, color: [10, 12, 30] };
+  private shadeShown: { alpha: number; color: RGB } = { alpha: 0, color: [10, 12, 30] };
   private lastGround: { x: number; y: number; at: number } | null = null;
   private speakerId: number | null = null;
   private lastSpeaker: Walker | null = null;
@@ -199,7 +202,8 @@ export class Daydream implements Stage {
     this.nextWeatherAt = now + range(rand, WEATHER_EVERY[0], WEATHER_EVERY[1]) * 1000;
     this.clock = setInterval(this.tick, 1000);
     this.audio.setScene(this.scene, false);
-    this.draw();
+    if (collapsed) this.sketch();
+    else this.draw();
     this.report();
     this.tellScene();
   }
@@ -1456,7 +1460,7 @@ export class Daydream implements Stage {
       puffs.push({ x: 2 + w * (0.14 + 0.72 * t), y: baseY - pr * 0.5 - rise * h * 0.12, r: pr });
     }
     const { cloudLit, cloudShade } = s.light;
-    const picture = cloudPicture(w + 4, h + 4, this.dpr, (ctx) => paintPuffs(ctx, puffs, baseY, cloudLit, cloudShade, 2, baseY));
+    const picture = cloudPicture(w + 4, h + 4, this.dpr, (ctx) => paintPuffs(ctx, puffs, baseY, cloudLit, cloudShade, 2, baseY), !this.stowed);
     if (s.clouds.length > 16) releasePicture(s.clouds.shift()!.img);
     s.clouds.push({ ...picture, x: lx - w / 2, y: ly - h / 2, w: w + 4, h: h + 4, speed: range(rand, 1.2, 2.6) * u * Math.sign(s.wind || 1), depth: 0.6 });
     this.burst(x, y, 8, { kind: "sparkle", speed: 14 * u, life: 0.8, layer: "sky", hue: 0.58 });
@@ -1731,6 +1735,7 @@ export class Daydream implements Stage {
       this.carried = {};
     } else this.sizeCanvas();
     this.replaceScene(this.current);
+    if (this.stowed) this.sketch();
     if (this.deferred) {
       this.resetForScene(this.deferred.fresh);
       this.deferred = null;
@@ -1885,10 +1890,10 @@ export class Daydream implements Stage {
     this.canvas.height = Math.round(this.H * this.dpr);
   }
 
-  /** Half the CSS size, in the scene's shape: enough for a soft last picture, and a sixteenth of a 2x output. */
+  /** A third of the CSS size, in the scene's shape: a soft last picture at a thirty-sixth of a 2x output. */
   private shrinkCanvas() {
-    this.canvas.width = Math.ceil(this.W / 2);
-    this.canvas.height = Math.ceil(this.H / 2);
+    this.canvas.width = Math.ceil(this.W / THUMB);
+    this.canvas.height = Math.ceil(this.H / THUMB);
   }
 
   // --- collapsed -------------------------------------------------------------------------------
@@ -1896,7 +1901,7 @@ export class Daydream implements Stage {
   private stow() {
     this.stowed = true;
     // The rail can show again a frame before this view hears of it: keep a small copy rather than an empty canvas.
-    const [small, ctx] = makeCanvas(Math.ceil(this.W / 2), Math.ceil(this.H / 2), 1);
+    const [small, ctx] = makeCanvas(Math.ceil(this.W / THUMB), Math.ceil(this.H / THUMB), 1);
     ctx.drawImage(this.canvas, 0, 0, small.width, small.height);
     this.carried = Object.fromEntries(CARRIED.map((key) => [key, this.ctx[key]]));
     this.shrinkCanvas();
@@ -1916,13 +1921,27 @@ export class Daydream implements Stage {
   /** Paint the same scene again, keeping everything in it that has happened since it was first painted. */
   private repaint() {
     const s = this.scene;
-    const fresh = makeScene(s, s.W, s.aspect, this.dpr);
+    const fresh = makeScene(s, s.W, s.aspect, this.dpr, true, false);
     // Animations already hold this record, so fill it rather than replace it.
     Object.assign(s.layers, fresh.layers);
-    for (const cloud of fresh.clouds) releasePicture(cloud.img);
     for (const sprite of fresh.sprites) releasePicture(sprite);
     for (const cloud of s.clouds) cloud.paint();
+    // A frame takes its shade from the update before it, and there is none here: use the one last shown.
+    this.shadeNow = this.shadeShown;
     this.draw();
+  }
+
+  /** A soft picture for a collapsed canvas, which has nothing else: the place painted at the canvas's own size. */
+  private sketch() {
+    const scene = makeScene(this.current, this.W, this.aspect, 1 / THUMB, true, false);
+    const ctx = this.ctx;
+    const rows = scene.layers.sky.height / scene.H;
+    ctx.setTransform(this.canvas.width / this.W, 0, 0, this.canvas.height / this.H, 0, 0);
+    for (const name of ["sky", "far", "mid", "near", "front"] as const) {
+      const img = scene.layers[name];
+      ctx.drawImage(img, 0, scene.layerTop[name] / rows, scene.W, name === "sky" ? scene.H : img.height / rows);
+    }
+    releaseScene(scene);
   }
 
   private drawLayer(ctx: CanvasRenderingContext2D, layer: LayerName, t: number, bottom = Infinity) {
@@ -2101,8 +2120,9 @@ export class Daydream implements Stage {
     if (this.shadeNow.alpha > 0) {
       ctx.fillStyle = css(this.shadeNow.color, Math.min(0.85, this.shadeNow.alpha));
       ctx.fillRect(0, 0, s.W, s.H);
-      this.shadeNow = { alpha: 0, color: this.shadeNow.color };
     }
+    this.shadeShown = this.shadeNow;
+    this.shadeNow = { alpha: 0, color: this.shadeNow.color };
     if (this.fade) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = Math.max(0, 1 - this.fade.age / 1.4);
