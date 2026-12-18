@@ -5,7 +5,7 @@
 import { type RGB, TAU, css, darken, lighten, mix, rgb } from "./color";
 import { attachDiscovery } from "./discoveries";
 import { type Ctx, type Paint, blades, canopy, circle, fillRidge, ground, lamp, ridge, ridgeAt, scatter, shadeOf, trunk, vgrad } from "./paint-kit";
-import { type Rng, chance, int, pick, range } from "./rng";
+import { type Rng, chance, int, pick, range, shuffled } from "./rng";
 import type { Hour, LayerName, PlaceDef, Scene } from "./world";
 
 // --- shared brushes ---------------------------------------------------------------
@@ -374,7 +374,7 @@ const mushroom: PlaceDef = {
     }
     const lower = ridge(r, W, groundTop - 5 * u, 3 * u, false);
     fillRidge(mid, lower, H, css(shadeOf(s, 0x3e6436, 0.66)));
-    const capPicks = [...CAPS].sort(() => r() - 0.5);
+    const capPicks = shuffled(r, CAPS);
     midXs.forEach((x, i) => {
       const base = ridgeAt(floor, x, floorY) + 3 * u;
       const sh = giantShroom(mid, s, r, x, base, range(r, 38, 52) * u, range(r, 34, 46) * u, capPicks[i], 0.58, range(r, -3, 3) * u, "mid");
