@@ -1,9 +1,9 @@
 # Daydream
 
-A small living scene for the side rail of Infinitary. Hand-drawn places come and go, the
-weather changes by itself, little creatures wander through and a character will hand you
-an idea when you tap them. Everything is drawn and scored in code, so the panel brings no
-pictures or sound files of its own.
+Daydream puts a small animated scene in the side rail of Infinitary. It moves between
+hand-drawn places while the weather changes and little creatures wander through. Tap one of
+them and it will give you an idea. The pictures and the music are all made in code, so the
+panel ships without any image or sound files.
 
 <p align="center">
   <img src="docs/daydream-intro.webp" alt="Daydream on the side rail with its control row under the scene, moving through five places: a desert oasis at night, a sakura hill in a drizzle where a sky whale drifts over and a character shares an idea, a bamboo grove at dusk where glowing butterflies gather, a ginkgo avenue at golden hour where a wind spirit rushes through, and a snowy village in falling snow where a character shares another idea" width="360">
@@ -25,59 +25,85 @@ Ask Infinitary to add the panel from this repository's git address, for example:
 
 > Add the panel from https://github.com/albertc71/daydream-panel
 
-Infinitary fetches the files, checks them and asks you once before it adds the panel.
-To pin a release, add its tag to the address, such as `#v1.2.0`.
+Infinitary fetches the files, checks them and asks you once before it adds the panel. If you
+want to stay on one release, put its tag at the end of the address, such as `#v1.2.0`.
 
-Daydream reads nothing of yours. The only things it keeps are its own choices: the layout
-you picked and whether music and sound effects are on.
+Daydream doesn't read any of your data. It saves the layout you picked, whether music and
+sound effects are on, and which scene is showing, so that full screen can open on the same one.
 
 ## Update it
 
-Ask Infinitary to add the panel again from the same address, with the newer tag if you pin
-one. A version that asks for the same permissions as the one you have replaces it straight
-away; one whose permissions differ shows you what changed and waits for your yes.
+Ask Infinitary to add the panel again from the same address, with the newer tag if you use
+one. If the new version asks for the same permissions, it replaces the old one straight away.
+If the permissions are different, Infinitary shows you what changed and waits for your yes.
 
 ## What it does
 
-- **A scene that changes.** Every ten minutes or so a new scene comes in, and the weather
-  turns on its own. Tap the sun or the moon to move the hour on yourself; tap each place's
-  painted detail, the ground, the water or the sky and the scene answers.
-- **Surprises.** Parades, fireworks, magic circles, six tappable home-place stories (tap the
-  story prop for a second ending), and Fig and Crumb's weather visits drop in now and then,
-  or on request.
-- **Ideas.** Tap a character—including visiting Fig or Crumb—and they share a prompt. The
-  pencil button starts a message with it.
-- **Music and sound.** A procedural soundtrack and sound effects, each with its own switch.
-- **Controls under the scene.** One row holds new scene, next hour, weather and surprise,
-  then music and sound effects, then full screen and the menu. Resting on a button shows its
-  name and its key. Music or sound effects that are off show a slashed icon.
-- **Words on the scene.** The caption sits on the sky with a matching weather or scene motif,
-  and an idea appears in a speech card under the scene, its tail pointing at whoever shared it.
-- **Full screen.** The full-screen button, the button in the panel's title row, F on the scene
-  or the Show Daydream full screen command opens Daydream as a big card in the middle of the
-  app, on the same place, hour and weather. Its controls fade while the pointer rests. Esc or
-  Hide brings you back. The scene on the rail pauses meanwhile and picks up where the card
-  left off.
-- **Layouts.** Tall (the default), Postcard, Panorama, Window, Comic and Quiet, from the
-  panel's menu.
+A new scene comes in about every ten minutes, and the weather changes on its own in between.
+You can tap the sun or the moon to move the time on by an hour. The ground, the water and the
+sky react to a tap too, and each place has a painted detail of its own to find.
+
+Now and then a surprise turns up, such as a parade, fireworks or a magic circle. Six of the
+places have a little story of their own, and tapping the object at the center of it gives you
+a second ending. Fig and Crumb, a dormouse and a chick, also visit, and what they get up to
+depends on the weather. If you don't feel like waiting, you can ask for a surprise.
+
+Tap a character, Fig and Crumb included, to get an idea. The pencil button starts a message
+with it. In most layouts the idea appears in a speech card under the scene, with its tail
+pointing at whoever shared it, and the caption sits on the sky with a small icon to match the
+weather or the place.
+
+The music and sound effects are generated as you go, and you can switch each off separately.
+
+### Controls
+
+The buttons are in a row under the scene: new scene, next hour, weather and surprise, then
+music and sound effects, then full screen and the menu. Rest the pointer on a scene, sound or
+full-screen button to see its name and key. The music and sound effects icons are slashed when
+they're off.
+
+### Layouts
+
+Pick a layout from the panel's menu. Tall is the default, and the others are Postcard,
+Panorama, Window, Comic and Quiet. Comic puts ideas in speech balloons. Quiet shows only the
+scene, with a few controls that appear on it when you hover.
+
+### Full screen
+
+Full screen opens Daydream as a big card in the middle of the app, with the same place, hour
+and weather. You can get there with the full-screen button, the button in the panel's title
+row, F on the scene or the Show Daydream full screen command. The controls fade while the
+pointer rests. Press Esc or Hide to go back. The scene on the rail pauses in the meantime,
+then picks up where the card left off.
 
 ## Keys and commands
 
-With the scene focused, **M** turns the music on or off and **E** turns the sound effects
-on or off. N shows a new scene, T moves an hour on, W changes the weather, S shows a
-surprise, D activates the scene's local detail, Enter or Space asks for an idea and F opens full screen. In full screen the same
-keys work, and Esc closes it.
+These keys work while the scene has focus:
 
-The panel also answers these commands: show a new scene, show a surprise, ask for an idea,
-move an hour on, change the weather, switch the layout, show Daydream full screen, and
-toggle music or sound effects.
+| Key | What it does |
+| --- | --- |
+| N | Show a new scene |
+| T | Move an hour on |
+| W | Change the weather |
+| S | Show a surprise |
+| D | Set off the place's painted detail |
+| Enter or Space | Ask for an idea |
+| M | Turn the music on or off |
+| E | Turn the sound effects on or off |
+| F | Open full screen |
+
+They work in full screen too, apart from F. Esc closes it.
+
+There are also commands to show a new scene, show a surprise, ask for an idea, move an hour
+on, change the weather, switch the layout, show Daydream full screen, and toggle the music or
+the sound effects.
 
 ## Files
 
-The panel is plain TypeScript and CSS. `panel.tsx` is the entry point, `cards/stage.tsx`
-draws full screen, and `manifest.json` names the panel, its maker and version, its
-full-screen card and its commands. The scene engine, places,
-creatures, surprises and sound live in the other `.ts` files beside them.
+The panel is written in plain TypeScript and CSS. Start with `panel.tsx`, the entry point.
+`cards/stage.tsx` draws full screen, and `manifest.json` holds the panel's name, maker and
+version, its full-screen card and its commands. The scene engine, places, creatures, surprises
+and sound are in the other `.ts` files next to them.
 
 ## License
 
